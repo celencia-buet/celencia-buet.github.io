@@ -186,11 +186,15 @@
       var done = d.trusses.filter(function (t) { return t.tested_at; })
         .sort(function (a, b) { return b.tested_at.localeCompare(a.tested_at) || a.number - b.number; });
       var page = C.ui.paged(done, s.pages, paint);
-      var rows = page.items.map(function (t) {
+      // One small box: its label above, the number and its unit below.
+      var tile = function (label, value, unit) {
+        return h("div", null, h("dt", null, label), h("dd", null, value, unit ? h("small", null, unit) : null));
+      };
+      var cards = page.items.map(function (t) {
         var editing = s.edit === t.number;
         var load = editing ? h("input", { class: "cell", inputmode: "decimal", "aria-label": "Load in kg", value: String(t.kg) }) : String(t.kg);
         var mm = editing ? h("input", { class: "cell", inputmode: "decimal", "aria-label": "Deformation in mm", value: t.mm == null ? "" : String(t.mm) })
-          : t.mm == null ? "" : String(t.mm);
+          : t.mm == null ? "\u2013" : String(t.mm);
         var act = !editing ? C.ui.button("Edit", function () { s.edit = t.number; paint(); }, "quiet small")
           : h("div", { class: "row" }, C.ui.button("Save", function () {
               var kg = T.amount(load.value), deform = T.amount(mm.value);
@@ -198,10 +202,16 @@
               if (mm.value.trim() && deform === null) return C.ui.toast("Enter the deformation in mm, or leave it empty.");
               send(store.trussFix(t.number, kg, deform), T.code(t.number) + " corrected", function () { s.edit = null; });
             }, "small"), C.ui.button("Cancel", function () { s.edit = null; paint(); }, "quiet small"));
-        return [h("b", null, T.code(t.number)), t.team + ", " + t.university, String(t.station), String(t.weight), load, mm, act];
+        // The truss ID is the headline, Edit stays at the top right, the final score (when there is one) closes the card.
+        return h("article", { class: "res", "data-truss": t.number },
+          h("div", { class: "res-head" }, h("span", { class: "res-code" }, T.code(t.number)), act),
+          h("div", { class: "res-team" }, h("b", null, t.team), h("span", null, t.university)),
+          h("dl", { class: "res-nums" }, tile("Station", String(t.station)), tile("Weight", String(t.weight), "g"),
+            tile("Load", load, editing ? null : "kg"), tile("Deform.", mm, editing || t.mm == null ? null : "mm")),
+          t.score == null ? null : h("div", { class: "res-score" }, h("span", null, "Final score"), h("b", null, String(t.score))));
       });
       return h("section", { class: "sheet" }, h("h2", null, "Results"),
-        C.ui.table(["Truss", "Team", "Station", "Weight g", "Load kg", "Deform. mm", ""], rows, "No results yet."), page.nav);
+        cards.length ? cards : h("p", { class: "hint" }, "No results yet."), page.nav);
     }
 
     function paint() {

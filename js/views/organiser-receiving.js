@@ -101,9 +101,9 @@
     }
 
     var root = h("div", { class: "stack receiving-tab" },
-      h("div", { class: "row" },
+      h("div", { class: "recv-bar" },
         C.ui.chips([["live", "Live count"], ["split", "Station split"]], view, function (v) { app.session.receivingView = v; app.render(); }),
-        C.ui.button("Open the scan screen", function () { app.go("#/receive"); }, "quiet small")),
+        C.ui.button("Open the scan screen", function () { app.go("#/receive"); }, "quiet scan")),
       view === "split" ? split() : live());
 
     // The live count refreshes by itself while it is on screen.

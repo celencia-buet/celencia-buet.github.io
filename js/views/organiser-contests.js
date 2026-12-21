@@ -10,7 +10,7 @@
       app.run(store.setContestOpen(seg.id, value), value ? seg.name + " is open again" : seg.name + " is closed");
     };
     return h("section", { class: "sheet contest-card", "data-card": seg.id },
-      h("h3", null, seg.name, open ? null : h("span", { class: "status rejected" }, "Closed")),
+      h("h3", null, seg.name, open ? h("span", { class: "status verified" }, "Open") : h("span", { class: "status rejected" }, "Closed")),
       h("p", { class: "hint" }, (seg.type === "team" ? "Team of up to " + seg.maxMembers : "Solo") + ", " + C.ui.money(seg.fee)),
       h("p", null, h("b", null, numbers.entries), numbers.entries === 1 ? " entry, " : " entries, ",
         h("b", null, numbers.waiting), " to check"),

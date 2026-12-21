@@ -60,3 +60,9 @@ body.receiving main { padding: 0; max-width: 480px; }
 .shirts b { display: block; font: 800 28px/1.1 var(--display); }
 .receiving-tab input.count { width: 90px; }
 .receiving-tab label { margin: 0; }
+
+/* Organiser, Receiving: the Live count and Station split switch, then the scan button under it. */
+.recv-bar .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #e6e1f7; border-radius: 10px; padding: 4px; }
+.recv-bar .chips button.chip { background: transparent; border: 0; border-radius: 7px; min-height: 42px; padding: 0 8px; }
+.recv-bar .chips button.chip[aria-pressed="true"] { background: var(--cobalt); color: #fff; }
+.recv-bar button.scan { width: 100%; min-height: 48px; margin-top: 10px; }

@@ -6,9 +6,9 @@
   function headline(app, s) {
     var h = C.ui.h;
     return h("div", { class: "headline" },
-      [[s.confirmed, "people confirmed"], [s.expected, "if pending payments clear"],
+      [[s.confirmed, "people confirmed"], [s.expected, "expected", "once pending payments clear"],
         [C.ui.money(s.money.verified), "confirmed money"]]
-        .map(function (x) { return h("div", null, h("b", null, x[0]), h("span", null, x[1])); }));
+        .map(function (x) { return h("div", null, h("b", null, x[0]), h("span", null, x[1]), x[2] ? h("small", null, x[2]) : null); }));
   }
 
   function waiting(app) {
@@ -37,10 +37,16 @@
 
   function contests(app, s) {
     var h = C.ui.h;
+    // A two-line row for each contest: its name and money, then the counts. Contests with no entries fade.
     return h("section", { class: "sheet glance" }, h("h2", null, "Contests at a glance"),
-      C.ui.table(["Contest", "Entries", "Confirmed", "To check", "Money"], s.segments.map(function (x) {
-        return [x.name, x.entries, x.confirmed, x.waiting, C.ui.money(x.money)];
-      }), "No contests."));
+      s.segments.length ? s.segments.map(function (x) {
+        return h("div", { class: "gl-row" + (x.entries ? "" : " none") },
+          h("div", { class: "gl-top" }, h("b", null, x.name), h("span", { class: "money" }, C.ui.money(x.money))),
+          h("div", { class: "gl-nums" },
+            h("span", null, h("b", null, x.entries), x.entries === 1 ? " entry" : " entries"),
+            h("span", null, h("b", null, x.confirmed), " confirmed"),
+            h("span", { class: x.waiting ? "hot" : "" }, h("b", null, x.waiting), " to check")));
+      }) : h("p", { class: "hint" }, "No contests."));
   }
 
   C.views.organiserHome = function (app) {

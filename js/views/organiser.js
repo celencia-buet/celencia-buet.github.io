@@ -94,13 +94,17 @@
       oninput: function () { org.q = box.value; draw(); } });
     draw();
     var nav = h("nav", { class: "tabs", "aria-label": "Organiser sections" }, tabs);
-    var row = h("div", { class: "tabwrap" }, nav);
+    // The arrows only show on a phone, on whichever side has more sections beyond it.
+    var row = h("div", { class: "tabwrap" }, nav,
+      h("span", { class: "hint-arrow l", "aria-hidden": "true" }, "\u2039"), h("span", { class: "hint-arrow r", "aria-hidden": "true" }, "\u203A"));
+    var refresh = app.live ? C.ui.button([h("span", { class: "ic", "aria-hidden": "true" }, "\u21BB"), h("span", { class: "lab" }, " Refresh")],
+      app.refresh, "quiet small refresh") : null;
+    if (refresh) refresh.setAttribute("aria-label", "Refresh");
     keepInView(org, tab[0], row, nav, tabs[TABS.indexOf(tab)]);
     return h("div", { class: "stack organiser" },
       app.live ? null : h("p", { class: "hint" }, "In the real site only organisers can open this page."),
-      h("div", { class: "toolbar" }, box,
-        app.live ? C.ui.button("Refresh", app.refresh, "quiet small") : null),
-      row,
+      // On a phone the search and the sections stay at the top while the page scrolls.
+      h("div", { class: "org-top" }, h("div", { class: "toolbar" }, box, refresh), row),
       body);
   };
 })(globalThis.Celenica = globalThis.Celenica || {});
