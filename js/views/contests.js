@@ -14,6 +14,11 @@
       : "Individual, ৳" + seg.fee;
   };
 
+  // Seats left, or null when the contest has no limit (or the database has not said).
+  C.views.seatsLeft = function (seg) {
+    return seg.seats && seg.seatsTaken != null ? Math.max(0, seg.seats - seg.seatsTaken) : null;
+  };
+
   // Lower number is listed higher: things needing action first.
   var ORDER = { invited: 0, rejected: 1, pending: 2, verified: 3 };
 

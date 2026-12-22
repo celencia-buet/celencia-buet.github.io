@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info,truss_board',
   'visitors can run public_info and the big screen, and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 62, 'signed-in people get exactly the 62 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 64, 'signed-in people get exactly the 64 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -79,7 +79,7 @@ select t.ok(my_page() #>> '{entries,0,info,year}' = '3rd', 'answers can be edite
 
 -- participants have no organiser rights
 select t.ok(my_role() is null, 'participant has no role');
-select t.fails('select * from payment_queue()', 'do not have access', 'participant cannot see payments');
+select t.fails('select payment_queue()', 'do not have access', 'participant cannot see payments');
 select t.fails($q$select set_payment_status(1,'verified')$q$, 'do not have access', 'participant cannot confirm a payment');
 select t.fails('select admin_data()', 'do not have access', 'participant cannot export');
 select t.fails($q$select add_staff('a@x.com','admin')$q$, 'do not have access', 'participant cannot make themselves admin');
@@ -89,7 +89,7 @@ select t.fails($q$update app.entries set pay_status = 'verified'$q$, 'permission
 -- payment checker
 select t.as('admin@x.com'); select add_staff(' Money@X.com ', 'payments');
 select t.as('money@x.com');
-select t.ok((select count(*) from payment_queue()) = 2, 'checker sees the payments');
+select t.ok(jsonb_array_length(payment_queue()) = 2, 'checker sees the payments');
 select set_payment_status(1, 'verified');
 select set_payment_status(2, 'rejected');
 select t.fails($q$select set_payment_status(1,'rejected')$q$, 'already checked', 'checker cannot change a decision');
@@ -120,14 +120,14 @@ select admin_set_leader(2, '2');
 select admin_remove_member(2, '1');
 select t.fails($q$select admin_delete_profile('2')$q$, 'in an entry', 'profile in an entry cannot be deleted');
 select admin_move_entry(2, 'showcase');
-select t.ok((select contest from payment_queue() where entry = 2) = 'Project Showcase', 'entry moves with its members');
+select t.ok((select x ->> 'contest' from jsonb_array_elements(payment_queue()) x where x ->> 'entry' = '2') = 'Project Showcase', 'entry moves with its members');
 select admin_update_entry(2, 'New Name', '{}', 'bKash', '01711000001', 'TRX00000009');
 select admin_delete_entry(2);
 select admin_delete_profile('4');
 select t.ok((select count(*) from audit_list() where who = 'money@x.com' and what = 'entries') = 2, 'history shows who checked payments');
 select remove_staff('money@x.com');
 select t.as('money@x.com');
-select t.fails('select * from payment_queue()', 'do not have access', 'removed checker loses access at once');
+select t.fails('select payment_queue()', 'do not have access', 'removed checker loses access at once');
 
 -- limits (changed by the owner, as in the table editor)
 reset role;
@@ -546,3 +546,80 @@ select t.ok(admin_backup() ->> 'schema' = '15' and jsonb_array_length(admin_back
 reset role;
 select t.ok((select count(*) from app.audit_log where what = 'trusses' and who = 'ts@x.com') >= 3, 'history shows who entered results');
 drop table t.tr;
+
+---------------------------------------------------------------- 16-registration-checks.sql
+
+update app.settings set registration_opens = null, registration_closes = null;
+create table t.n as select (select coalesce(max(id), 0) from app.entries) as last;
+grant select on t.n to authenticated;
+insert into app.profiles (number, email, name, phone, university, student_id, tshirt)
+  select 700 + i, 'rc' || i || '@x.com', 'New Person ' || i, '+88019777000' || lpad(i::text, 2, '0'), (select min(name) from app.universities), 'NEW' || i, 'M'
+  from generate_series(1, 5) i;
+insert into app.contests (id, name, type, min_members, max_members, fee, seat_limit) values ('duo', 'Duo', 'team', 2, 3, 100, 2);
+insert into app.ambassadors (code, profile, token_limit) values ('NEWCODE', 705, 1);
+set role authenticated;
+
+-- everything is checked before paying, and nothing is saved
+select t.as('rc1@x.com');
+select check_registration('duo', 'Beam Team', array['CEL-0702', ''], '{}', '');
+select t.ok(jsonb_array_length(my_page() -> 'entries') = 0, 'checking saves nothing');
+select t.fails($q$select check_registration('duo','Beam Team',array[]::text[],'{}','')$q$, 'at least 2', 'check: team size');
+select t.fails($q$select check_registration('duo','Beam Team',array['99999'],'{}','')$q$, 'does not exist', 'check: teammate IDs');
+select t.fails($q$select check_registration('duo','B',array['702'],'{}','')$q$, 'team name', 'check: team name');
+select t.fails($q$select check_registration('solo',null,null,'{}','')$q$, 'needed for this contest', 'check: answers');
+select t.fails($q$select check_registration('duo','Beam Team',array['702'],'{}','NOSUCH')$q$, 'does not exist', 'check: unknown code');
+select check_registration('duo', 'Beam Team', array['702'], '{}', 'newcode');
+select t.as('rc5@x.com');
+select t.fails($q$select check_registration('duo','Own Code',array['702'],'{}','NEWCODE')$q$, 'your own code', 'check: own code');
+select t.as('rc1@x.com');
+select register_with_code('duo', 'Beam Team', array['702', '703'], '{}', 'bKash', '01711000001', 'NEWTRX0001', 'NEWCODE');
+select t.as('rc4@x.com');
+select t.fails($q$select check_registration('duo','beam team',array['702'],'{}','')$q$, 'already has this name', 'check: name taken');
+select t.fails($q$select check_registration('duo','Other',array['702'],'{}','NEWCODE')$q$, 'All places on this code', 'check: code is full');
+select t.ok((select c ->> 'seats_taken' from jsonb_array_elements(public_info() -> 'contests') c where c ->> 'id' = 'duo') = '1', 'visitors see seats taken');
+select t.ok((select c -> 'seats_taken' from jsonb_array_elements(public_info() -> 'contests') c where c ->> 'id' = 'showcase') = 'null', 'but not for a contest without a limit');
+
+-- withdrawing an invite
+select t.fails($q$select withdraw_invite((select max((e ->> 'id')::int) from jsonb_array_elements(admin_data() -> 'entries') e), '702')$q$, 'do not have access', 'set up');
+reset role; create table t.e as select max(id) as id from app.entries; grant select on t.e to authenticated; set role authenticated;
+select t.fails($q$select withdraw_invite((select id from t.e), '702')$q$, 'Only the person who registered', 'only the leader withdraws');
+select t.as('rc1@x.com');
+select withdraw_invite((select id from t.e), 'CEL-0702');
+select t.ok(jsonb_array_length(my_page() #> '{entries,0,members}') = 2, 'a withdrawn invite frees the place');
+select t.as('rc2@x.com');
+select t.fails($q$select respond_invite((select id from t.e), true)$q$, 'no longer open', 'and cannot be accepted');
+select t.as('rc3@x.com'); select respond_invite((select id from t.e), true);
+select t.as('rc1@x.com');
+select t.fails($q$select withdraw_invite((select id from t.e), '703')$q$, 'already been answered', 'someone who joined cannot be withdrawn');
+select invite((select id from t.e), '702');
+
+-- after registration closes only the admin changes teams
+reset role; update app.settings set registration_closes = now() - interval '1 minute'; set role authenticated;
+select t.fails($q$select invite((select id from t.e), '704')$q$, 'teams cannot change', 'no invites after closing');
+select t.fails($q$select withdraw_invite((select id from t.e), '702')$q$, 'teams cannot change', 'no withdrawing after closing');
+select t.fails($q$select check_registration('cad',null,null,'{"software":"Other"}','')$q$, 'closed', 'check: closed');
+select t.as('rc3@x.com');
+select t.fails($q$select leave_team((select id from t.e))$q$, 'teams cannot change', 'no leaving after closing');
+select t.as('rc2@x.com');
+select t.fails($q$select respond_invite((select id from t.e), true)$q$, 'teams cannot change', 'no accepting after closing');
+select respond_invite((select id from t.e), false);
+select t.as('admin@x.com');
+select admin_add_member((select id from t.e), '704');
+select admin_remove_member((select id from t.e), '703');
+select t.ok(true, 'the admin still can');
+
+-- more than 1,000 payments come in one answer, and the fast receiving list agrees with the slow one
+reset role;
+insert into app.profiles (number, email, name, phone, university, student_id, tshirt)
+  select 1000 + i, 'bulk' || i || '@x.com', 'Bulk ' || i, '+88015' || lpad(i::text, 8, '0'),
+    (select name from app.universities order by name offset i % 9 limit 1), 'BULK' || i, 'L' from generate_series(1, 1200) i;
+insert into app.entries (contest_id, leader, pay_method, pay_sender, pay_trx, pay_amount, pay_status)
+  select 'cad', 1000 + i, 'bKash', '+8801711000001', 'BULK' || lpad(i::text, 6, '0'), 200, (array['pending', 'verified', 'rejected'])[1 + i % 3] from generate_series(1, 1200) i;
+insert into app.members select id, contest_id, leader, 'accepted' from app.entries where pay_trx like 'BULK%';
+update app.settings set station_plan = (select jsonb_agg(jsonb_build_object('university', name, 'from', f, 'station', 1 + n % 2))
+  from (select name, row_number() over (order by name) n from app.universities order by name limit 9) u, (values (0), (1500)) v(f));
+set role authenticated;
+select t.ok(jsonb_array_length(payment_queue()) > 1200, 'a checker gets every payment');
+reset role; select t.as('admin@x.com');
+select t.ok(kit_list() -> 'people' = (select jsonb_agg(app.kit_person(p.number) order by p.name) from app.profiles p), 'the fast list is the same as the slow one');
+drop table t.n, t.e;

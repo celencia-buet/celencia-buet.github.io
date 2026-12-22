@@ -4,9 +4,12 @@
   C.views = C.views || {};
   var ITEMS = [["home", "#/", "Home"], ["contests", "#/contests", "Contests"], ["schedule", "#/schedule", "Schedule"], ["notices", "#/notices", "Notices"]];
 
+  // The bottom row on a phone also has My pass, for anyone signed in. On a computer the button at the top right is enough.
+  var PASS = ["pass", "#/pass", "My pass"];
+
   // `waiting`: something in the contests needs the person, so that item gets a dot.
-  function menu(app, el, here, waiting) {
-    el.replaceChildren.apply(el, ITEMS.map(function (x) {
+  function menu(app, el, items, here, waiting) {
+    el.replaceChildren.apply(el, items.map(function (x) {
       var b = C.ui.button(x[2], function () { app.go(x[1]); });
       if (x[0] === here) b.setAttribute("aria-current", "page");
       if (x[0] === "contests" && waiting) {
@@ -60,11 +63,13 @@
   }
 
   // A band under the header while in the organiser panel, so it is clear which side you are on.
+  // On a phone it takes the header's place, with the short name, to leave room for the work (organiser.css).
   function band(app, organising) {
     var h = C.ui.h, el = document.getElementById("orgband");
     var checker = app.live && app.store.role === "payments";
     el.replaceChildren.apply(el, organising ? [h("div", { class: "in" },
-      h("span", null, h("strong", null, checker ? "Payment checking." : "Admin panel."), checker ? " Only the admin and payment checkers see this." : " Only the admin sees this."),
+      h("strong", { class: "short" }, checker ? "Payments" : "Admin"),
+      h("span", { class: "long" }, h("strong", null, checker ? "Payment checking." : "Admin panel."), checker ? " Only the admin and payment checkers see this." : " Only the admin sees this."),
       h("span", { class: "row" },
         C.ui.button("View the site", function () { app.go("#/"); }, "quiet small"),
         app.live ? C.ui.button("Sign out", app.signOut, "quiet small") : null))] : []);
@@ -77,8 +82,8 @@
     var waiting = false;
     try { waiting = C.views.todo(app).length > 0; }
     catch (e) { console.error(e); }   // a missing dot must not take the menu with it
-    menu(app, document.getElementById("menu"), here, waiting);
-    menu(app, document.getElementById("tabs"), here, waiting);
+    menu(app, document.getElementById("menu"), ITEMS, here, waiting);
+    menu(app, document.getElementById("tabs"), who(app).signedIn ? ITEMS.slice(0, 2).concat([PASS], ITEMS.slice(2)) : ITEMS, here, waiting);
 
     account(app, organising);
     band(app, organising);

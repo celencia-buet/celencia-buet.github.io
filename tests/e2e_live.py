@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -111,7 +111,13 @@ def make_profile(name, phone, sid):
 
 
 def pay(trx):
-    page.select_option("[name=method]", "bKash")
+    """The second step of registering, after the details have been checked."""
+    if page.locator("[name=trxId]").count() == 0:
+        page.click("button:text-is('Check and continue to pay')")
+        page.wait_for_selector("[name=trxId], .signup .error:not(:empty)")
+        if page.locator("[name=trxId]").count() == 0:
+            return
+    page.check("[name=method][value=bKash]")
     page.fill("[name=sender]", "01711000001")
     page.fill("[name=trxId]", trx)
     page.click("button:text-is('Register')")
@@ -184,7 +190,7 @@ with sync_playwright() as p:
     pay("TRX00000001")
     check("database error shows by the field", see("This is needed for this contest."))
     page.select_option("[name=info_year]", "2nd")
-    page.click("button:text-is('Register')")
+    pay("TRX00000001")
     check("solo registration is saved", see("Your registration"))
     check("reference code is saved and shown", see("Code AMB07."))
     page.click("text=Edit answers")
@@ -206,6 +212,9 @@ with sync_playwright() as p:
     page.wait_for_selector(".pass")
     open_contest("team")
     page.fill("[name=teamName]", "Null Pointers")
+    page.fill("[name=member1]", "CEL-11111")
+    page.click("button:text-is('Check and continue to pay')")
+    check("a wrong teammate ID is caught before paying", see("does not exist") and page.locator("[name=trxId]").count() == 0)
     page.fill("[name=member1]", nadia)
     pay("TRX00000001")
     check("used transaction ID is refused", see("already been submitted"))
@@ -213,6 +222,36 @@ with sync_playwright() as p:
     page.click("button:text-is('Register')")
     check("team is registered", see("Team Null Pointers"))
     check("invited name is hidden", "Nadia" not in page.inner_text("#app"))
+    check("the team card says how many have joined", see("1 of 3 people have joined."))
+    row = page.locator(f"[data-member={nadia}]")
+    row.locator("button", has_text="Withdraw").click()
+    row.locator("button", has_text="Press again to withdraw").click()
+    row.wait_for(state="detached", timeout=5000)
+    check("the leader withdraws an invite", page.locator(".joined-note").count() == 0)
+    page.fill("[name=memberId]", nadia)
+    page.click("text=Send invite")
+    page.locator(f"[data-member={nadia}]").wait_for(timeout=5000)
+    check("and can invite again", True)
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        closes = c.execute("select registration_closes from app.settings").fetchone()[0]
+        c.execute("update app.settings set registration_closes = now() - interval '1 minute'")
+    page.reload()
+    check("after registration closes the team is fixed", see("Registration has closed, so teams cannot change now") and page.locator("text=Withdraw").count() == 0 and page.locator("[name=memberId]").count() == 0)
+    open_contest("cad")
+    check("and nobody can register", see("Registration is closed."))
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.settings set registration_closes = %s", [closes])
+        c.execute("update app.contests set seat_limit = 1 where id = 'team'")
+    switch("b@x.com")
+    page.wait_for_selector(".pass")
+    page.evaluate("location.hash = '#/contest/quiz'")
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.members set status = 'declined' where status = 'invited'")
+    open_contest("team")
+    check("a full contest says so before anyone fills in the form", see("All seats for this contest are taken.") and see("0 of 1 left"))
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.members set status = 'invited' where status = 'declined'")
+        c.execute("update app.contests set seat_limit = null, min_members = 2 where id = 'team'")
 
     switch("b@x.com")
     page.wait_for_selector(".pass")
@@ -242,8 +281,23 @@ with sync_playwright() as p:
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     check("admin lands on the home section", see("Waiting for you"))
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.members set status = 'invited' where status = 'accepted' and profile = (select number from app.profiles where email = 'b@x.com')")
+    page.click("button.refresh")
+    page.locator("button.todo", has_text="1 team not complete").click()
+    check("a team that is too small is listed with its leader", see("Null Pointers") and see("1 of at least 2 joined"))
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("update app.members set status = 'accepted' where status = 'invited'")
+        c.execute("update app.contests set min_members = 1 where id = 'team'")
+    page.click("button:text-is('Back')")
+    page.wait_for_selector(".people-money")
+    page.click("button.refresh")
+    page.wait_for_selector("text=Waiting for you")
+    check("a complete team is not listed", page.locator("button.todo", has_text="not complete").count() == 0)
     tab("Payments")
     check("admin sees the payments", see("TRX00000002"))
+    check("on a phone the panel's row takes the header's place", page.locator("#orgband .short").inner_text() == "Admin" and see("Sign out", "#orgband") and not page.locator(".top").is_visible())
+    page.set_viewport_size({"width": 1200, "height": 850})
     check("the organiser panel has its band, with sign out, and Admin is the filled button", see("Admin panel", "#orgband") and page.inner_text("#tab-organiser") == "Admin" and see("Sign out", "#orgband")
           and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
     check("an organiser with no ID yet gets a Make my ID button (the words hide on a phone, the label stays)", page.get_attribute("#tab-participant", "aria-label") == "Make my ID" and page.evaluate("document.querySelector('#tab-participant .idtext').textContent") == "Make my ID")
@@ -312,7 +366,7 @@ with sync_playwright() as p:
     switch("a@x.com")
     page.wait_for_selector(".pass")
     open_contest("solo")
-    page.select_option("[name=method]", "Nagad")
+    page.check("[name=method][value=Nagad]")
     page.fill("[name=sender]", "01711000001")
     page.fill("[name=trxId]", "TRX00000003")
     page.click("text=Send payment details again")
@@ -436,7 +490,7 @@ with sync_playwright() as p:
     page.wait_for_selector(".organiser")
     check("admin deletes an entry", pay_row("TRX00000002").count() == 0)
     tab("People")
-    page.locator(f"[data-person={nadia}] >> text=Manage").click()
+    page.locator(f"[data-person={nadia}]").click()
     page.fill("[name=studentId]", "99-99")
     page.click("text=Save changes")
     page.wait_for_function("document.querySelector('[name=studentId]').value === '9999'")
@@ -589,6 +643,9 @@ with sync_playwright() as p:
     check("checker confirms in place", page.locator("li.payment").first.locator("strong").inner_text() == trx
           and called == ["set_payment_status"])
     check("checker screen fits a phone", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    check("the checker's row names the job", page.locator("#orgband .short").inner_text() == "Payments" and page.evaluate("document.querySelector('#orgband').getBoundingClientRect().height") < 90)
+    page.click("text=View the site")
+    page.wait_for_selector(".top .bar:visible")
     check("the header stays on one line on a phone, with Admin and the ID side by side", page.evaluate("document.querySelector('.top .bar').getBoundingClientRect().height") < 90
           and page.locator("#tab-organiser").is_visible() and page.locator("#tab-participant .av").is_visible())
     # An organiser who makes an ID: the header knows them on the organiser page, even after a reload, before their pass is opened.
@@ -870,11 +927,11 @@ with sync_playwright() as p:
     check("and the trusses are shared out", see("Carry these trusses") and sql("select count(*) from app.trusses where station = 6 and tested_at is null")[0] == 0)
     page.click("button:has-text('Pause results')")
     check("results can be paused", see("Show results again") and sql("select paused_at is not null from app.truss_setup")[0])
-    page.click(".truss-tab table button:has-text('Edit') >> nth=0")
+    page.click(".truss-tab button:has-text('Edit') >> nth=0")
     page.fill("input[aria-label='Load in kg']", "43")
     page.wait_for_timeout(11000)
     check("an edit survives a refresh", page.input_value("input[aria-label='Load in kg']") == "43")
-    page.click(".truss-tab table button:has-text('Save')")
+    page.click(".truss-tab button:has-text('Save')")
     check("the organiser corrects a result", see("corrected", "#toast") and sql("select load_kg from app.trusses where number = 1")[0] == 43)
     for w, h in [(360, 640), (1200, 850)]:
         page.set_viewport_size({"width": w, "height": h})

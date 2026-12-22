@@ -25,6 +25,21 @@
         app.store.stats().sizes.map(function (x) { return [x.size, x.confirmed, x.expected]; })));
   }
 
+  // Teams with fewer people joined than their contest needs. Opened from Home, "Waiting for you".
+  function smallTeams(app) {
+    var h = C.ui.h, list = app.store.smallTeams();
+    return h("section", { class: "sheet" }, h("h2", null, "Teams not complete"),
+      h("p", { class: "hint" }, "Fewer people have joined than the contest needs. Ask the leader, or add someone under Manage."),
+      list.length ? list.map(function (r) {
+        var seg = app.store.segment(r.segmentId), leader = app.store.user(r.leaderId);
+        return h("div", { class: "code-line", "data-team": r.id },
+          h("div", null, h("strong", null, r.teamName), h("p", { class: "hint" }, seg.name)),
+          h("div", null, leader.name + " ", h("span", { class: "idchip" }, leader.id), h("p", { class: "hint" }, C.text.localPhone(leader.phone))),
+          h("div", null, app.store.joinedCount(r) + " of at least " + seg.minMembers + " joined"),
+          C.ui.button("Manage", function () { app.go("#/manage/entry/" + r.id); }, "quiet small"));
+      }) : h("p", { class: "hint" }, "Every team is complete."));
+  }
+
   // One card on the first screen of this section.
   function card(key, title, text, button) {
     var h = C.ui.h;
@@ -59,11 +74,12 @@
           h("div", { class: "grid2" }, part("downloads", downloads), part("T-shirt", tshirts))];
       },
       universities: function () { return [part("new universities", C.views.newUniversities)]; },
+      teams: function () { return [part("teams", smallTeams)]; },
       access: app.live ? function () { return [part("access list", C.views.staff)]; } : null
     };
     if (!parts[open]) return menu(app);
     return h("div", { class: "stack" },
-      C.ui.button("Back to Lists and settings", function () { app.back("#/organiser/more"); }, "quiet small"),
+      C.ui.button(open === "teams" ? "Back" : "Back to Lists and settings", function () { app.back("#/organiser/more"); }, "quiet small"),
       parts[open]());
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

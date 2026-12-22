@@ -24,7 +24,7 @@
     config.tokenPer = s.token_per || "entry";
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
-               open: c.open, seats: c.seat_limit, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields };
+               open: c.open, seats: c.seat_limit, seatsTaken: c.seats_taken == null ? null : c.seats_taken, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields };
     });
   };
 
@@ -126,7 +126,8 @@
         return /^(admin|volunteer|helpdesk)$/.test(store.role) ? store.loadKits().then(function () { return null; }) : Promise.resolve(null);
       if (which !== "organiser") {
         var kit = call("my_kit").catch(function () { return null; });   // missing before 14-receiving.sql
-        return Promise.all([call("my_page"), kit]).then(function (r) { state.myKit = r[1]; return fromMyPage(state, r[0]); });
+        var fresh = call("public_info").catch(function () { return null; });   // seats left, closing time
+        return Promise.all([call("my_page"), kit, fresh]).then(function (r) { if (r[2]) C.applyServerConfig(config, r[2]); state.myKit = r[1]; return fromMyPage(state, r[0]); });
       }
       if (store.role === "admin") {
         var queue = call("admin_new_universities").catch(function () { return []; });   // missing before 7-universities.sql
@@ -154,7 +155,7 @@
       return client.auth.signInWithOAuth({ provider: "google",
         options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
     };
-    store.signOut = function () { store.forgetKits(); return client.auth.signOut(); };
+    store.signOut = function () { store.forgetKits(); C.draft.removeAll(); return client.auth.signOut(); };
     C.remoteKits(store, call, C.phoneDisk);
     var kitData = store.kitData;
     // On the organiser page, an empty answer means the database file has not been run.
@@ -176,7 +177,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (15-truss.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (16-registration-checks.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
@@ -194,6 +195,14 @@
       Object.assign(args, paymentArgs(payment));
       return code ? change("register_with_code", Object.assign(args, { ref_code: code })) : change("register", args);
     }
+    // Asks the database to check everything but the payment. Before 16-registration-checks.sql is run there is
+    // nothing to ask, so go on: registering checks it all again anyway.
+    store.checkRegistration = function (me, seg, d) {
+      return call("check_registration", { contest: seg, team_name: d.teamName || null, member_ids: d.memberIds.filter(Boolean),
+        info: d.info, ref_code: d.refCode || "" }).then(function () { return C.result.ok(); }, function (e) {
+        return e.code === "PGRST202" || e.code === "42883" ? C.result.ok() : failure(e);
+      });
+    };
     store.registerSolo = function (me, seg, payment, info) {
       return register({ contest: seg, team_name: null, member_ids: [], info: info }, payment);
     };
@@ -201,6 +210,7 @@
       return register({ contest: seg, team_name: d.teamName, member_ids: d.memberIds.filter(Boolean), info: d.info }, d.payment);
     };
     store.invite = function (me, entry, id) { return change("invite", { entry: entry, member_id: id }); };
+    store.withdrawInvite = function (me, entry, id) { return change("withdraw_invite", { entry: entry, member_id: id }); };
     store.respondInvite = function (me, entry, accept) { return change("respond_invite", { entry: entry, accept: accept }); };
     store.leaveTeam = function (me, entry) { return change("leave_team", { entry: entry }); };
     store.resubmitPayment = function (me, entry, d) {

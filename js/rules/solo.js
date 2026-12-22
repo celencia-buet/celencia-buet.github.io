@@ -4,18 +4,25 @@
   C.rules.solo = function (ctx) {
     var state = ctx.state, api = ctx.api;
 
-    api.registerSolo = function (userId, segId, payment, info) {
+    // Everything about a solo registration except the payment.
+    api.checkSolo = function (userId, segId, info) {
       var seg = api.segment(segId);
       if (!api.user(userId) || seg.type !== "solo") return C.result.message("Unknown participant or segment.");
       if (!api.isOpen(segId)) return C.result.message("This contest is not open for registration.");
       if (api.joined(userId, segId)) return C.result.message("You are already registered for " + seg.name + ".");
       var details = api.checkInfo(seg, info);
+      return { ok: !Object.keys(details.errors).length, errors: details.errors, info: details.value };
+    };
+
+    api.registerSolo = function (userId, segId, payment, info) {
+      var seg = api.segment(segId), checked = api.checkSolo(userId, segId, info);
+      if (checked.errors && checked.errors.form) return checked;
       var pay = api.checkPayment(payment, null, userId);
-      var errors = Object.assign({}, details.errors, pay.errors);
+      var errors = Object.assign({}, checked.errors, pay.errors);
       if (Object.keys(errors).length) return C.result.fields(errors);
       pay.value.amount = seg.fee;
       var r = { id: state.nextReg++, segmentId: segId, leaderId: userId, teamName: null,
-                members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: details.value, refCode: pay.refCode };
+                members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: checked.info, refCode: pay.refCode };
       api.holdToken(r);
       state.regs.push(r);
       ctx.changed();

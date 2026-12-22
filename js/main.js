@@ -14,7 +14,7 @@
     editingAnswers: false,
     manage: null,    // organiser fixing something: { type: "entry" | "person", id }
     tab: "home",     // organiser section
-    sub: ""          // part of "Lists and settings" that is open: lists, universities or access
+    sub: ""          // part of "Lists and settings" that is open: lists, universities, access or teams
   };
   // Every screen has an address, so the phone's back button works:
   // #/  #/contests  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
@@ -25,7 +25,7 @@
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
     var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|truss|codes|notices|more)$/);
     var page = hash.match(/^#\/(contests|schedule|notices|signin|pass)$/);
-    var part = hash.match(/^#\/organiser\/more\/(lists|universities|access)$/);
+    var part = hash.match(/^#\/organiser\/more\/(lists|universities|access|teams)$/);
     session.tab = part ? "more" : tab ? tab[1] : "home";
     session.sub = part ? part[1] : "";
     var truss = hash.match(/^#\/truss\/(desk|station)$/);
@@ -180,6 +180,7 @@
   app.openContest = function (id) { app.go("#/contest/" + encodeURIComponent(id)); };
   app.goHome = function () { app.back("#/"); };
   function leave() {
+    C.draft.removeAll();
     session.me = session.newEmail = null;
     app.go(session.view === "organiser" ? "#/organiser" : "#/", true);
   }

@@ -28,6 +28,7 @@ nav.tabs button.tab[aria-current="page"] { background: transparent; color: var(-
   .tabwrap::before, .tabwrap::after { width: 64px; }
   .tabwrap::before { left: 0; background: linear-gradient(90deg, var(--paper) 45%, transparent); }
   .tabwrap::after { right: 0; background: linear-gradient(270deg, var(--paper) 45%, transparent); }
+  .tabwrap::before, .tabwrap::after { z-index: 1; }   /* over the row, under the arrows */
   .tabwrap.more-left::before, .tabwrap.more-right::after { opacity: 1; }
   /* An arrow on whichever side has more sections beyond it. */
   .tabwrap nav.tabs { padding: 0 22px; }
@@ -37,7 +38,8 @@ nav.tabs button.tab[aria-current="page"] { background: transparent; color: var(-
   .tabwrap.more-left .hint-arrow.l, .tabwrap.more-right .hint-arrow.r { opacity: 1; }
   .org-top { position: sticky; top: 0; z-index: 4; padding-top: 4px; }
   .org-top .toolbar { flex-wrap: nowrap; margin-bottom: 8px; }
-  .org-top .toolbar input[type="search"] { min-height: 46px; }
+  .org-top .toolbar input[type="search"] { min-height: 46px; min-width: 0; }
+  body.organising main { padding-top: 14px; }
   .org-top .toolbar button.refresh { width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
   .org-top .toolbar button.refresh .lab { display: none; }
 }
@@ -142,6 +144,12 @@ select#people-uni { width: auto; max-width: 100%; }
 /* Phones: keep the sections and headline numbers compact. */
 @media (max-width: 520px) {
   nav.tabs button.tab { padding: 8px 6px; font-size: 14px; }
+  /* Home: people and money on one dark strip */
+  .organiser .headline.people-money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; background: var(--ink); border-radius: 12px; padding: 14px 4px; text-align: center; }
+  .organiser .headline.people-money > div { background: transparent; border: 0; padding: 0 4px; }
+  .organiser .headline.people-money > div b { font-size: clamp(20px, 6.6vw, 28px); color: #fff; overflow-wrap: anywhere; }
+  .organiser .headline.people-money > div span { font-size: 13px; line-height: 1.3; color: var(--on-ink-muted); }
+  .organiser .headline.people-money > div small { display: none; }
   .organiser .headline { gap: 10px; }
   .organiser .headline > div { flex-basis: 130px; padding: 14px; }
   .organiser .headline > div b { font-size: 34px; }

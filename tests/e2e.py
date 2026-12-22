@@ -77,6 +77,10 @@ with sync_playwright() as p:
         page.click(("#menu" if page.locator("#menu").is_visible() else "#tabs") + " >> text=Contests")
         page.wait_for_selector("#contests-box")
 
+    def next_step():
+        page.click("text=Check and continue to pay")
+        page.wait_for_selector("[name=trxId]")
+
     def open_contest(contest):
         if page.locator(f"[data-contest={contest}]").count() == 0:
             contests()
@@ -152,11 +156,26 @@ with sync_playwright() as p:
     open_contest("team")
     page.fill("[name=teamName]", "Demo Team")
     page.fill("[name=member1]", "CEL-0005")
-    page.select_option("[name=method]", "Nagad")
+    next_step()
+    page.check("[name=method][value=Nagad]")
     page.fill("[name=sender]", "01800000000")
     page.fill("[name=trxId]", "NEWTRX0001")
+    page.reload()   # as when the phone drops the page while the bKash app is open; the demo also signs out
+    page.click("#tab-participant")
+    sign_in("new@example.com") if page.locator("[name=email]").count() else None
+    open_contest("team")
+    check("what was typed survives leaving the page", page.input_value("[name=trxId]") == "NEWTRX0001" and page.is_checked("[name=method][value=Nagad]"))
+    page.click("text=Back to details")
+    check("and so do the details", page.input_value("[name=teamName]") == "Demo Team" and page.input_value("[name=member1]") == "CEL-0005")
+    next_step()
     page.click("button[type=submit]")
     check("team is registered", page.locator("text=Team Demo Team").count() == 1)
+    row = page.locator("[data-member=CEL-0005]")
+    row.locator("text=Withdraw").click()
+    row.locator("text=Press again to withdraw").click()
+    check("an invite can be withdrawn", page.locator("[data-member=CEL-0005]").count() == 0)
+    page.fill("[name=memberId]", "5")
+    page.click("text=Send invite")
     page.fill("[name=memberId]", "6")
     page.click("text=Send invite")
     check("second teammate can be invited", page.locator("li", has_text="CEL-0006").count() == 1)
@@ -270,7 +289,7 @@ with sync_playwright() as p:
     check("data survives a reload", headline() == ["3", "4", "৳700"])
 
     page.set_viewport_size({"width": 390, "height": 800})
-    page.click("#tab-participant")
+    page.click("text=View the site")   # on a phone the panel's own row replaces the header
     page.click("#tab-participant")
     page.click("text=CEL-0002")
     check("no sideways scroll on a phone", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
@@ -460,7 +479,7 @@ with sync_playwright() as p:
     check("and nothing on the scan screen needs scrolling afterwards", fits())
     page.click(".rbar >> text=Exit")
     page.wait_for_selector(".receiving-tab")
-    check("Exit goes back to the Receiving tab", headline()[0] == "1" and page.locator(".top").is_visible())
+    check("Exit goes back to the Receiving tab", headline()[0] == "1" and page.locator("#orgband .short").is_visible())
     check("the Receiving tab has no sideways scroll on a phone", no_sideways_scroll())
     page.wait_for_timeout(200)
     row = page.evaluate("""() => { const nav = document.querySelector('nav.tabs'), n = nav.getBoundingClientRect(),
@@ -529,7 +548,8 @@ with sync_playwright() as p:
     open_contest("team")
     page.fill("[name=teamName]", "Late Payers")
     page.fill("[name=member1]", "CEL-0006")
-    page.select_option("[name=method]", "bKash")
+    next_step()
+    page.check("[name=method][value=bKash]")
     page.fill("[name=sender]", "01855000001")
     page.fill("[name=trxId]", "REJECTME01")
     page.click("button[type=submit]")
@@ -543,6 +563,10 @@ with sync_playwright() as p:
           and "needs your attention" in page.get_attribute("#menu button:has-text('Contests')", "aria-label"))
     shot("rejected-wide")
     page.set_viewport_size({"width": 360, "height": 740})
+    page.evaluate("Celenica.ui.toast('A message long enough to need two whole lines on a phone screen')")
+    clear = page.evaluate("() => { const t = document.getElementById('toast').getBoundingClientRect(), n = document.getElementById('tabs').getBoundingClientRect(); return t.bottom <= n.top; }")
+    check("pop-up messages sit above the phone's tabs", clear)
+    check("My pass is one of the phone's tabs", page.locator("#tabs button[aria-current=page]").inner_text() == "My pass" and page.locator("#menu >> text=My pass").count() == 0)
     check("the dot is on the phone's tab too", page.locator("#tabs .dot").is_visible() and no_sideways_scroll())
     shot("rejected-phone")
     page.click(".todo [data-todo=team]")

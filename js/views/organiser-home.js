@@ -5,20 +5,21 @@
 
   function headline(app, s) {
     var h = C.ui.h;
-    return h("div", { class: "headline" },
-      [[s.confirmed, "people confirmed"], [s.expected, "expected", "once pending payments clear"],
-        [C.ui.money(s.money.verified), "confirmed money"]]
+    return h("div", { class: "headline people-money" },
+      [[s.confirmed, "people confirmed"], [s.expected, "people expected", "once pending payments clear"],
+        [C.ui.money(s.money.verified), "money confirmed"]]
         .map(function (x) { return h("div", null, h("b", null, x[0]), h("span", null, x[1]), x[2] ? h("small", null, x[2]) : null); }));
   }
 
   function waiting(app) {
     var h = C.ui.h, store = app.store, org = C.views.organiserState(app);
     var pending = store.state.regs.filter(function (r) { return r.payment.status === "pending"; }).length;
-    var unis = store.newUniversities().length, pairs = store.possibleDuplicates().length;
+    var unis = store.newUniversities().length, pairs = store.possibleDuplicates().length, small = store.smallTeams().length;
     var word = function (n, one, many) { return n + " " + (n === 1 ? one : many); };
     // count, what to say in bold, the rest, the word on the right, where it goes
     var rows = [
       [pending, word(pending, "payment", "payments"), " to check", "Check now", "pay"],
+      [small, word(small, "team", "teams"), " not complete", "See them", "more", "teams"],
       [unis, word(unis, "new university", "new universities"), " to add or merge", "Review", "more", "universities"],
       [pairs, word(pairs, "possible duplicate", "possible duplicates"), "", "Review", "people"]
     ].filter(function (x) { return x[0]; });

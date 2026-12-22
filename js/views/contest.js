@@ -5,7 +5,8 @@
 
   function about(app, seg) {
     var h = C.ui.h, status = app.store.statusFor(app.session.me, seg.id);
-    var facts = [["When", seg.date], ["Where", seg.venue], ["Entry", C.views.contestMeta(seg)]]
+    var facts = [["When", seg.date], ["Where", seg.venue], ["Entry", C.views.contestMeta(seg)],
+      ["Seats", C.views.seatsLeft(seg) === null ? null : C.views.seatsLeft(seg) + " of " + seg.seats + " left"]]
       .filter(function (x) { return x[1]; });
     return h("section", { class: "sheet" },
       h("div", { class: "row" }, h("h1", { class: "title" }, seg.name), status ? C.ui.badge(status) : null),

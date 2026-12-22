@@ -4,6 +4,17 @@
   C.rules.payments = function (ctx) {
     var state = ctx.state, api = ctx.api;
 
+    // Optional ambassador or club code for money back later. It belongs to the registration, not to one payment attempt.
+    api.checkRefCode = function (typed, ownRegId, codeFor) {
+      var refCode = C.text.refCode(typed), error = null;
+      if (!/^[A-Z0-9_-]{0,20}$/.test(refCode)) error = "Use up to 20 letters and digits.";
+      else if (refCode && codeFor) {
+        var own = ownRegId && api.reg(ownRegId);
+        error = api.codeProblem(refCode, codeFor, ownRegId, !!own && own.payment.status === "rejected");
+      }
+      return { refCode: refCode, error: error };
+    };
+
     // ownRegId: a registration may reuse its own transaction ID when resubmitting.
     // codeFor: who is typing an ambassador or club code; leave out when the code is not being changed.
     api.checkPayment = function (input, ownRegId, codeFor) {
@@ -16,15 +27,9 @@
       if (!/^[A-Z0-9]{8,12}$/.test(trxId)) errors.trxId = "Transaction ID is 8 to 12 letters and digits.";
       else if (state.regs.some(function (r) { return r.id !== ownRegId && r.payment.trxId === trxId; }))
         errors.trxId = "This transaction ID has already been submitted.";
-      // Optional ambassador or club code for money back later. It belongs to the registration, not to one payment attempt.
-      var refCode = C.text.refCode(input && input.refCode);
-      if (!/^[A-Z0-9_-]{0,20}$/.test(refCode)) errors.refCode = "Use up to 20 letters and digits.";
-      else if (refCode && codeFor) {
-        var own = ownRegId && api.reg(ownRegId);
-        var problem = api.codeProblem(refCode, codeFor, ownRegId, !!own && own.payment.status === "rejected");
-        if (problem) errors.refCode = problem;
-      }
-      return { errors: errors, refCode: refCode, value: { method: method, sender: sender, trxId: trxId, status: "pending" } };
+      var code = api.checkRefCode(input && input.refCode, ownRegId, codeFor);
+      if (code.error) errors.refCode = code.error;
+      return { errors: errors, refCode: code.refCode, value: { method: method, sender: sender, trxId: trxId, status: "pending" } };
     };
 
     api.resubmitPayment = function (userId, regId, input) {
