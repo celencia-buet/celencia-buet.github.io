@@ -111,6 +111,7 @@
     try { return build(); }
     catch (e) {
       console.error("Could not show: " + name, e);
+      C.report("The " + name + " section did not show", "The " + name + " section could not be shown.", e);
       return h("section", { class: "sheet broken" },
         h("p", { class: "error" }, "The " + name + " section could not be shown. Please tell the organisers."));
     }

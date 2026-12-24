@@ -69,7 +69,11 @@
   // Database errors name the input they belong to in `details`.
   function failure(error) {
     if (error.code === "23505") return C.result.message("Someone else just used that. Reload the page and try again.");
-    if (!error.code) return C.result.message("Could not reach the server. Check your internet and try again.");
+    if (!error.code) {
+      // Something a person did was not saved. (Reads that repeat by themselves are not reported: a weak signal is normal.)
+      C.report(C.report.action(error.rpc), "Could not reach the server. Check your internet and try again.", error);
+      return C.result.message("Could not reach the server. Check your internet and try again.");
+    }
     var field = /^[A-Za-z_][A-Za-z0-9_]*$/.test(error.details || "") ? error.details : "form";
     var res = { ok: false, errors: {} };
     res.errors[field] = error.message;
@@ -87,7 +91,12 @@
 
     function call(name, args) {
       return client.rpc(name, args).then(function (r) {
-        if (r.error) throw r.error;
+        if (r.error) {
+          r.error.rpc = name;
+          // The database itself failed. Its ordinary refusals are left out (js/core/report.js).
+          if (r.error.code) C.report(C.report.action(name), r.error.message, r.error);
+          throw r.error;
+        }
         return r.data;
       });
     }
@@ -136,7 +145,9 @@
         var backup = call("admin_last_backup").then(function (at) { return { at: at }; })
           .catch(function () { return null; });   // missing before 10-backup.sql
         var kits = store.loadKits().then(function () { return true; }, function () { return false; });   // missing before 14-receiving.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits]).then(function (r) {
+        var errors = call("admin_new_errors").catch(function () { return 0; });   // missing before 17-history-errors.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors]).then(function (r) {
+          state.newErrors = r[7];
           state.hasKits = r[6];
           if (r[4]) C.applyServerConfig(config, r[4]);
           fromAdmin(state, r[0]);
@@ -177,7 +188,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (16-registration-checks.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (17-history-errors.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
@@ -263,7 +274,7 @@
     // A weak signal can leave a request hanging, so give up after a while. Sending it again is safe.
     function soon(name, args) {
       return new Promise(function (resolve, reject) {
-        var timer = setTimeout(function () { reject({ code: "", message: "Timed out" }); }, 15000);
+        var timer = setTimeout(function () { reject({ code: "", message: "Timed out", rpc: name }); }, 15000);
         call(name, args).then(function (d) { clearTimeout(timer); resolve(d); }, function (e) { clearTimeout(timer); reject(e); });
       });
     }
@@ -321,6 +332,18 @@
         state.lastBackup = { at: data.made_at };
         return data;
       });
+    };
+
+    // The History and Errors screens (17-history-errors.sql) ask for what they show each time they open.
+    // filter: person (CEL ID), entry, kind, by_who, before. Empty ones are left out.
+    store.history = function (filter) {
+      var args = {};
+      Object.keys(filter || {}).forEach(function (k) { if (filter[k]) args[k] = filter[k]; });
+      return call("admin_history", args);
+    };
+    store.errors = function (person) { return call("admin_errors", person ? { person: person } : {}); };
+    store.fixError = function (id, fixed) {
+      return call("admin_fix_error", { problem: id, fixed: fixed }).then(function () { return C.result.ok(); }, missing);
     };
 
     store.newUniversities = function () { return state.newUnis || []; };

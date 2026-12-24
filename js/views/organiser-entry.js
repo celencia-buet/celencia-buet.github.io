@@ -79,6 +79,7 @@
     part("entry summary", summary);
     part("entry details", details);
     if (seg.type === "team") part("team members", members);
+    if (app.live) part("history", C.views.entryHistory);
     part("move or delete", moveOrDelete);
     return page;
   };

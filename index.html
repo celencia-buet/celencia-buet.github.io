@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/organiser.css">
+<link rel="stylesheet" href="css/history.css">
 <link rel="stylesheet" href="css/receiving.css">
 <link rel="stylesheet" href="css/truss.css">
 </head>
@@ -35,6 +36,7 @@
 
 <!-- Order matters: each group only uses the groups above it. -->
 <script src="config.js"></script>
+<script src="js/core/report.js"></script>   <!-- first, so it hears problems in the files below -->
 <script src="js/vendor/supabase.js"></script>   <!-- @supabase/supabase-js 2.120.0, unchanged -->
 
 <script src="js/vendor/qrcode.js"></script>   <!-- qrcode-generator 1.5.2 (MIT), draws the pass QR, unchanged -->
@@ -93,6 +95,8 @@
 <script src="js/views/organiser-contests.js"></script>
 <script src="js/views/organiser-notices.js"></script>
 <script src="js/views/backup.js"></script>
+<script src="js/views/history.js"></script>
+<script src="js/views/errors.js"></script>
 <script src="js/views/organiser-lists.js"></script>
 <script src="js/views/organiser-entry.js"></script>
 <script src="js/views/organiser-person.js"></script>

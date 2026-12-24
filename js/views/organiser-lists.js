@@ -1,4 +1,4 @@
-// Organiser, "Lists and settings": downloads, T-shirt sizes, new universities, who has access and the backup.
+// Organiser, "Lists and settings": downloads, T-shirt sizes, new universities, who has access, history, errors and the backup.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -61,10 +61,13 @@
         review),
       app.live ? card("access", "Who has access", "You (admin), payment checkers, station volunteers and the help desk.",
         open("access", "Manage access", "quiet")) : null,
+      app.live ? card("history", "History", "Who changed what, and when: payments, profiles, teams and the site.", open("history", "See history", "quiet")) : null,
+      app.live ? card("errors", "Errors" + (app.store.state.newErrors ? " (" + app.store.state.newErrors + ")" : ""), "What broke, on which page, and who hit it.",
+        open("errors", "See errors", "quiet")) : null,
       C.ui.safe("backup", function () { return C.views.backupCard(app); }));
   }
 
-  // The first screen is cards. Three open their own part, with its own address, so "back" works; Backup downloads.
+  // The first screen is cards. All but Backup open their own part, with its own address, so "back" works; Backup downloads.
   C.views.organiserLists = function (app) {
     var h = C.ui.h, open = app.session.sub;
     var part = function (name, build) { return C.ui.safe(name, function () { return build(app); }); };
@@ -75,11 +78,13 @@
       },
       universities: function () { return [part("new universities", C.views.newUniversities)]; },
       teams: function () { return [part("teams", smallTeams)]; },
-      access: app.live ? function () { return [part("access list", C.views.staff)]; } : null
+      access: app.live ? function () { return [part("access list", C.views.staff)]; } : null,
+      history: app.live ? function () { return [part("history", C.views.historyPage)]; } : null,
+      errors: app.live ? function () { return [part("errors", C.views.errorsPage)]; } : null
     };
     if (!parts[open]) return menu(app);
     return h("div", { class: "stack" },
-      C.ui.button(open === "teams" ? "Back" : "Back to Lists and settings", function () { app.back("#/organiser/more"); }, "quiet small"),
+      C.ui.button(open === "teams" || open === "errors" ? "Back" : "Back to Lists and settings", function () { app.back("#/organiser/more"); }, "quiet small"),
       parts[open]());
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

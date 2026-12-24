@@ -14,7 +14,7 @@
     editingAnswers: false,
     manage: null,    // organiser fixing something: { type: "entry" | "person", id }
     tab: "home",     // organiser section
-    sub: ""          // part of "Lists and settings" that is open: lists, universities, access or teams
+    sub: ""          // part of "Lists and settings" that is open: lists, universities, access, teams, history or errors
   };
   // Every screen has an address, so the phone's back button works:
   // #/  #/contests  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
@@ -25,7 +25,7 @@
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
     var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|truss|codes|notices|more)$/);
     var page = hash.match(/^#\/(contests|schedule|notices|signin|pass)$/);
-    var part = hash.match(/^#\/organiser\/more\/(lists|universities|access|teams)$/);
+    var part = hash.match(/^#\/organiser\/more\/(lists|universities|access|teams|history|errors)$/);
     session.tab = part ? "more" : tab ? tab[1] : "home";
     session.sub = part ? part[1] : "";
     var truss = hash.match(/^#\/truss\/(desk|station)$/);
@@ -134,6 +134,7 @@
     }).catch(function (e) {
       if (mine !== loads) return;
       console.error(e);
+      if (!(e && e.rpc && e.code)) C.report("The page could not load", "Could not load. Check your internet and try again.", e);   // the rest is reported by remote.js
       loading = false;
       problem = "Could not load. " + (e && e.code ? e.message : "Check your internet and try again.");
       app.render();
@@ -221,6 +222,7 @@
   }
   function broken(e) {
     console.error(e);
+    C.report("The site could not start", "The site could not start. Please tell the organisers.", e);
     document.getElementById("app").textContent = "The site could not start. Please tell the organisers.";
   }
 
@@ -235,6 +237,7 @@
     var strip = document.querySelector(".demo-strip");
     strip.hidden = true;
     var client = supabase.createClient(CONFIG.server.url, CONFIG.server.key, { auth: { flowType: "pkce" } });
+    C.report.connect(function (problem) { return client.rpc("report_error", { problem: problem }); });
     app.store = C.createRemoteStore(CONFIG, client);
     // Google sends people back with an error in the address if sign-in was cancelled or refused.
     var failed = (location.search + location.hash).match(/error_description=([^&]+)/);
@@ -245,7 +248,11 @@
         strip.hidden = false;
         strip.textContent = "Test version. Do not send money.";
       }
-      if (failed) C.ui.toast("Sign-in failed: " + decodeURIComponent(failed[1].replace(/\+/g, " ")));
+      if (failed) {
+        var reason = decodeURIComponent(failed[1].replace(/\+/g, " "));
+        C.ui.toast("Sign-in failed: " + reason);
+        C.report("Sign in with Google failed", "Sign-in failed: " + reason, { message: reason });
+      }
       var fresh = false;   // just back from Google
       try { fresh = sessionStorage.getItem("celencia-after-signin") === "1"; sessionStorage.removeItem("celencia-after-signin"); } catch (e) { /* storage blocked */ }
       if (fresh && app.store.email && session.view === "participant" && session.page === "home") {
@@ -256,6 +263,7 @@
       app.refresh();
     }).catch(function (e) {
       console.error(e);
+      if (!(e && e.rpc && e.code)) C.report("The site could not load", "Could not reach the server. Check your internet and try again.", e);
       loading = false;
       problem = "Could not reach the server. Check your internet and try again.";
       app.render();

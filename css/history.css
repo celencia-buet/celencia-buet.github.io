@@ -1,0 +1,28 @@
+/* History and Errors, for the admin. Rows follow the look of the payment and contest rows. */
+.hx-day { font: 700 14px/1.3 var(--body); color: var(--muted); margin: 20px 0 0; }
+.hx-row { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 2px 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hx-time { color: var(--muted); font-size: 14px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.hx-row b { font-size: 16px; }
+.hx-item + .hx-item { margin-top: 12px; }
+.hx-row .no { color: var(--bad); } .hx-row .yes { color: var(--ok); }
+.hx-by { color: var(--muted); font-size: 14px; margin: 2px 0 0; overflow-wrap: anywhere; }
+.hx-diff { margin: 6px 0 2px; padding: 0; list-style: none; font-size: 14px; display: grid; gap: 4px; }
+.hx-diff li { overflow-wrap: anywhere; }
+.hx-diff span { color: var(--muted); }
+.hx-diff del { color: var(--bad); text-decoration-thickness: 1px; }
+.hx-diff ins { color: var(--ok); font-weight: 700; text-decoration: none; }
+button.hx-link { display: inline-block; border: 0; background: #e6e1f7; color: var(--cobalt); border-radius: 5px; padding: 4px 10px;
+  font-size: 13px; font-weight: 700; margin: 6px 6px 0 0; min-height: 32px; text-align: left; }
+.hx-more { margin-top: 14px; }
+.er { border-bottom: 1px solid var(--line); padding: 16px 0; }
+.er h3 { font: 700 17px/1.35 var(--body); }
+.er .nums { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
+.er .nums b { color: var(--ink); } .er .nums .hot b { color: var(--dot); }
+.er-open { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px 14px; margin-top: 12px; }
+.er-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.er-who small { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+.er-who button.hx-link { margin: 0; }
+.er pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; background: var(--card); border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+.er button.small, .filters button.chip { min-height: 40px; }
+@media (max-width: 520px) { .hx-row { grid-template-columns: 1fr; } .hx-time { line-height: 1.4; } }
+.er-saw { margin-top: 12px; }

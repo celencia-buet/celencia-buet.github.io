@@ -55,6 +55,10 @@
     var part = function (name, build) { page.append(C.ui.safe(name, function () { return build(app, u); })); };
     part("profile", profile);
     part("entries", entries);
+    if (app.live) {
+      part("errors", C.views.personErrors);
+      part("history", C.views.personHistory);
+    }
     part("delete profile", remove);
     return page;
   };

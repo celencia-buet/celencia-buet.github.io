@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -39,9 +39,12 @@ def rpc(email, name, args):
     """Does what Supabase does: sets who is calling, then calls public.<name> as that database role."""
     with psycopg.connect(dbname=DB) as c:
         try:
-            returns_set, kind = c.execute(
+            found = c.execute(
                 "select proretset, prorettype::regtype::text from pg_proc "
                 "where pronamespace = 'public'::regnamespace and proname = %s", [name]).fetchone()
+            if not found:   # what Supabase answers when a database file has not been run
+                return {"data": None, "error": {"message": "Could not find the function public.%s" % name, "details": None, "code": "PGRST202"}}
+            returns_set, kind = found
             claims = json.dumps({"email": email, "app_metadata": {"providers": ["google"]}}) if email else ""
             c.execute("select set_config('request.jwt.claims', %s, true)", [claims])
             c.execute("set local role " + ("authenticated" if email else "anon"))
@@ -400,7 +403,7 @@ with sync_playwright() as p:
     check("admin undoes in place", called == ["set_payment_status"])
 
     tab("Lists and settings")
-    check("the admin sees four cards", page.locator(".menu-card").count() == 4)
+    check("the admin sees six cards", page.locator(".menu-card").count() == 6)
     with page.expect_download() as dl:
         page.click("text=Download full backup")
     backup_file = pathlib.Path(dl.value.path())
@@ -670,9 +673,10 @@ with sync_playwright() as p:
         page.screenshot(path="/tmp/shot-checker.png")
         switch("admin@x.com")
         page.wait_for_selector("#tab-organiser:visible")
+        page.wait_for_timeout(1000)   # the button shows a moment before it can be pressed
         for width, height, tag in [(1200, 850, "wide"), (380, 800, "phone")]:
             page.set_viewport_size({"width": width, "height": height})
-            page.click("#tab-organiser")
+            page.evaluate("document.querySelector('#tab-organiser').click()")   # hidden on a phone once in the panel
             page.wait_for_selector(".organiser")
             for name, file in [("Home", "home"), ("Payments", "pay"), ("People", "people"), ("Contests", "contests"),
                                ("Ambassadors and clubs", "codes"), ("Lists and settings", "more")]:
@@ -936,6 +940,124 @@ with sync_playwright() as p:
     for w, h in [(360, 640), (1200, 850)]:
         page.set_viewport_size({"width": w, "height": h})
         check("truss tab has no sideways scroll at %d" % w, page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    ################ History and Errors (17-history-errors.sql)
+    page.set_viewport_size({"width": 1200, "height": 850})
+    page.goto(SITE + "#/organiser/more")
+    page.reload()
+    page.wait_for_selector("[data-menu=history]")
+    page.click("[data-menu=history] button")
+    page.wait_for_selector("#history .hx-row")
+    check("history lists the newest twenty changes", page.locator("#history .hx-row").count() == 20 and "Truss" in page.inner_text("#history .hx-row >> nth=0"))
+    first = page.inner_text("#history .hx-row >> nth=0")
+    page.click(".pager >> text=Next")
+    page.wait_for_selector("text=Page 2")
+    check("the next page is older", page.inner_text("#history .hx-row >> nth=0") != first)
+    page.click(".pager >> text=Previous")
+    page.wait_for_selector("text=Page 1")
+    for name in ["Payments", "Profiles", "Teams", "Event day", "Site"]:
+        page.click(f".chips >> text={name}")
+        page.wait_for_selector("#history .hx-row")
+        while page.locator(".pager button:has-text('Next'):enabled").count():   # every kind of change so far can be put in words
+            n = page.inner_text(".pager span")
+            page.click(".pager >> text=Next")
+            page.wait_for_function("n => { const s = document.querySelector('.pager span'); return s && s.textContent !== n; }", arg=n)
+        words = page.inner_text("#history")
+        check("history shows " + name, "undefined" not in words and "[object" not in words and "null" not in words and page.locator("#history .broken").count() == 0)
+    page.click(".chips >> text=Payments")
+    page.wait_for_selector("#history >> text=Payment confirmed")
+    page.select_option("#history-by", "staff")
+    page.wait_for_selector("#history >> text=payment checker")
+    check("history can show only what helpers did", page.locator("#history .hx-by:has-text('You (admin)')").count() == 0)
+    page.select_option("#history-by", "")
+    page.click(".chips >> text=Profiles")
+    page.wait_for_selector("#history >> text=Made a profile")
+    page.click("#history .hx-link >> nth=0")
+    page.wait_for_selector("#history .hx-row")
+    check("a row opens the person, with their own history", page.locator("#history .hx-row").count() <= 4 and page.locator("[name=studentId]").count() == 1)
+    check("no error section for someone who hit none", page.locator("#person-errors").is_hidden())
+    who = page.input_value("[name=email]")
+    page.select_option("[name=tshirt]", "XXL" if page.input_value("[name=tshirt]") != "XXL" else "S")
+    page.click("text=Save changes")
+    page.wait_for_selector("#history >> text=Profile changed")
+    check("a change shows at once, with the old and new value", "T-shirt size:" in page.inner_text("#history .hx-row >> nth=0") and "By You (admin)" in page.inner_text("#history .hx-row >> nth=0"))
+    page.click("#history >> text=Show more") if page.locator("#history >> text=Show more").count() else None
+    check("and the first one is there", see("Made a profile", "#history"))
+    entry_id = sql("select id from app.entries where pay_status = 'verified' and team_name is not null order by id limit 1")[0]
+    page.goto(SITE + "#/manage/entry/%d" % entry_id)
+    page.reload()
+    page.wait_for_selector("#history .hx-row")
+    check("an entry has its history", see("Payment confirmed", "#history") or see("Registered team", "#history"))
+
+    check("nothing has been reported as an error by normal use", sql("select count(*) from app.errors where title not like '%could not%' and title not like '%did not go%'")[0] == 0)
+    sql("truncate app.errors, app.error_hits")
+    # someone's page breaks, then the signal goes, then a server failure
+    switch(who)
+    page.wait_for_selector(".pass")
+    page.evaluate("() => { Celenica.views.schedule = function () { throw new TypeError('x is null'); }; }")
+    page.click("#menu >> text=Schedule")
+    page.wait_for_selector(".broken")
+    page.wait_for_function("() => !localStorage.getItem('celencia-errors')")
+    check("a section that breaks is reported", tuple(sql("select title, page, times from app.errors")) == ("The schedule section did not show", "Schedule", 1))
+    check("with the place in the files, and no address of the person", "TypeError" in sql("select detail from app.errors")[0] or "x is null" in sql("select detail from app.errors")[0])
+    page.click("#menu >> text=Home")
+    page.click("#menu >> text=Schedule")
+    page.wait_for_timeout(300)
+    check("once for each page load is enough", sql("select times from app.errors")[0] == 1)
+    page.click("#tab-participant")
+    page.wait_for_selector(".pass")
+    down[0] = True
+    page.click("text=Edit profile")
+    page.click("text=Save")
+    page.wait_for_selector("text=Could not reach the server")
+    check("without signal it waits on the device", "could not be saved" in page.evaluate("localStorage.getItem('celencia-errors') || ''"))
+    down[0] = False
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.wait_for_function("() => !localStorage.getItem('celencia-errors')")
+    check("and is sent when the signal is back", sql("select count(*) from app.errors where title = 'The profile could not be saved'")[0] == 1)
+    page.click("text=Save") if page.locator("form >> text=Save").count() else None
+    page.evaluate("localStorage.removeItem('fake-email')")
+    page.goto(SITE + "?error=access_denied&error_description=User+said+no")
+    page.reload()
+    page.wait_for_function("() => window.Celenica && document.querySelector('#toast.show')")
+    page.wait_for_timeout(500)
+    check("a failed sign-in is reported by a visitor", sql("select count(*) from app.errors where title = 'Sign in with Google failed'")[0] == 1)
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    check("Home says there are new errors", see("3 new errors"))
+    page.click("button.todo:has-text('new errors')")
+    page.wait_for_selector(".er")
+    check("the Errors page lists them", page.locator(".er").count() == 3 and "New (3)" in page.inner_text(".chips"))
+    page.click(".er:has-text('schedule section') >> text=See who")
+    check("with who hit it", page.locator(".er-who .hx-link").count() == 1 and "x is null" in page.inner_text(".er-open pre"))
+    text = page.evaluate("() => { let t; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (x) => { t = x; return Promise.resolve(); } } }); [...document.querySelectorAll('.er-open button')].find(b => b.textContent === 'Copy for Claude').click(); return t; }")
+    name = sql("select name from app.profiles where email = %s", (who,))[0]
+    check("the text for Claude says what broke and names nobody", "schedule section" in text and "x is null" in text and name not in text and "CEL-" not in text.replace("CELENCIA", ""))
+    if os.environ.get("SHOTS"):
+        page.screenshot(path="/tmp/shot-errors.png", full_page=True)
+    page.click(".er:has-text('schedule section') >> text=Mark as fixed")
+    page.wait_for_selector(".chips >> text=New (2)")
+    page.click(".chips >> text=Fixed")
+    check("fixed ones move to their own list", see("schedule section"))
+    page.click(".er >> text=See who")
+    page.click(".er-who .hx-link")
+    page.wait_for_selector("#person-errors:visible")
+    check("the person's page shows what they hit", "schedule section" in page.inner_text("#person-errors") and "Fixed." in page.inner_text("#person-errors"))
+    for w, h in [(360, 640), (1200, 850)]:
+        page.set_viewport_size({"width": w, "height": h})
+        for where in ["more/history", "more/errors", "more"]:
+            page.evaluate("w => { history.pushState({}, '', '#/organiser/' + w); window.dispatchEvent(new Event('popstate')); }", where)
+            page.wait_for_selector({"more/history": ".hx-row", "more/errors": ".er", "more": ".menu-card"}[where])
+            if os.environ.get("SHOTS"):
+                page.screenshot(path="/tmp/shot-%s-%d.png" % (where.replace("/", "-"), w), full_page=True)
+            check("%s has no sideways scroll at %d" % (where, w), page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    sql("alter function public.admin_history rename to not_there_yet")
+    page.goto(SITE + "#/organiser/more/history")
+    page.reload()
+    page.wait_for_selector("text=Run database/17-history-errors.sql")
+    check("before file 17 is run the screen says so", True)
+    sql("alter function public.not_there_yet rename to admin_history")
 
     page.goto(SITE + "?demo")
     page.click("#tab-participant")

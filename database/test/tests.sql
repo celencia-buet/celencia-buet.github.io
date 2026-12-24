@@ -26,10 +26,10 @@ create or replace function app.new_number() returns int language sql as $$ selec
 
 -- only the intended functions are open to the website
 select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
-  where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info,truss_board',
-  'visitors can run public_info and the big screen, and nothing else');
+  where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info,report_error,truss_board',
+  'visitors can run public_info and the big screen, report an error, and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 64, 'signed-in people get exactly the 64 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 69, 'signed-in people get exactly the 69 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -623,3 +623,112 @@ select t.ok(jsonb_array_length(payment_queue()) > 1200, 'a checker gets every pa
 reset role; select t.as('admin@x.com');
 select t.ok(kit_list() -> 'people' = (select jsonb_agg(app.kit_person(p.number) order by p.name) from app.profiles p), 'the fast list is the same as the slow one');
 drop table t.n, t.e;
+
+---------------------------------------------------------------- history (17-history-errors.sql)
+
+-- A fresh corner of the data: two people and a team, changed by each kind of person.
+reset role; select t.as(null);
+delete from app.audit_log;
+insert into app.profiles (number, email, name, phone, university, student_id, tshirt)
+  select 5000 + i, 'h' || i || '@x.com', 'Hist ' || i, '+88016' || lpad(i::text, 8, '0'), (select min(name) from app.universities), 'H' || i, 'L' from generate_series(1, 3) i;
+update app.settings set registration_opens = null, registration_closes = null;
+insert into app.contests (id, name, type, max_members, fee) values ('hist', 'Hist contest', 'team', 3, 100);
+insert into app.staff values ('hpay@x.com', 'payments') on conflict do nothing;
+delete from app.audit_log;
+select t.as('h1@x.com');
+set role authenticated;
+select register('hist', 'Hist team', array['5002'], '{}', 'bKash', '01711000001', 'HISTTRX001') as entry \gset
+select t.as('h2@x.com'); select respond_invite(:entry, true);
+select t.as('hpay@x.com'); select set_payment_status(:entry, 'rejected');
+select t.fails('select admin_history()', 'do not have access', 'a payment checker cannot read the history screen');
+select t.fails('select admin_errors()', 'do not have access', 'or the errors');
+select t.fails('select admin_new_errors()', 'do not have access', 'or their number');
+select t.fails('select admin_fix_error(1, true)', 'do not have access', 'or mark one as fixed');
+select t.as('admin@x.com');
+select admin_save_profile('5001', 'h1@x.com', 'Hist One', '01600000001', (select university from (select payload ->> 'university' as university from (select x as payload from jsonb_array_elements(admin_data() -> 'profiles') x) y where payload ->> 'id' like '%5001') z), 'H1', 'M');
+select t.ok(jsonb_array_length(admin_history() -> 'changes') = 4, 'history has one change for each thing done');
+select t.ok(admin_history() #>> '{changes,3,count}' = '3', 'a registration and its members are one change');
+select t.ok(admin_history() #>> '{changes,0,who}' = 'admin@x.com' and admin_history() #>> '{actors,admin@x.com,me}' = 'true', 'newest first, with who did it');
+select t.ok(admin_history() #>> '{actors,hpay@x.com,role}' = 'payments' and admin_history() #>> '{actors,h2@x.com,name}' = 'Hist 2', 'helpers have their role, participants their name');
+select t.ok(jsonb_array_length(admin_history(person => '5003') -> 'changes') = 0, 'a person who did nothing has no history');
+select t.ok(jsonb_array_length(admin_history(person => '5002') -> 'changes') = 3, 'a teammate sees the team, their joining and the payment');
+select t.ok(jsonb_array_length(admin_history(entry => :entry) -> 'changes') = 3, 'an entry has its own history');
+select t.ok(jsonb_array_length(admin_history(kind => 'pay') -> 'changes') = 2 and jsonb_array_length(admin_history(kind => 'people') -> 'changes') = 1
+  and jsonb_array_length(admin_history(kind => 'teams') -> 'changes') = 2, 'history can be filtered by kind');
+select t.ok(jsonb_array_length(admin_history(by_who => 'me') -> 'changes') = 1 and jsonb_array_length(admin_history(by_who => 'staff') -> 'changes') = 1
+  and jsonb_array_length(admin_history(by_who => 'participants') -> 'changes') = 2, 'and by who made the change');
+select admin_save_profile('5001', 'h1@x.com', 'Hist One', '01600000001', (select x ->> 'university' from jsonb_array_elements(admin_data() -> 'profiles') x where x ->> 'id' like '%5001'), 'H1', 'M');
+select t.ok(jsonb_array_length(admin_history() -> 'changes') = 4, 'saving without changing anything is not history');
+select admin_delete_entry(:entry);
+select admin_delete_profile('5002');
+select t.ok(admin_history(entry => :entry) #>> array['entries', :'entry', 'trx'] = 'HISTTRX001' and admin_history(entry => :entry) #>> array['entries', :'entry', 'there'] = 'false', 'a deleted entry keeps its history');
+select t.ok(admin_history() #>> '{people,5002,name}' = 'Hist 2' and admin_history() #>> '{people,5002,there}' = 'false', 'and a deleted person their name');
+reset role; select t.as(null);
+do $$ begin for i in 1..45 loop
+  insert into app.audit_log (at, who, action, what, old_row, new_row) values (now() + i * interval '1 second', 'admin@x.com', 'insert', 'notices', null, jsonb_build_object('id', i, 'heading', 'N' || i));
+end loop; end $$;
+insert into app.audit_log (at, who, action, what, old_row, new_row)
+  select now() + interval '1 hour', 'admin@x.com', 'update', 'profiles', jsonb_build_object('number', i, 'name', 'a'), jsonb_build_object('number', i, 'name', 'b') from generate_series(5001, 5100) i;
+select t.as('admin@x.com'); set role authenticated;
+select t.ok(admin_history() #>> '{changes,0,count}' = '100' and jsonb_array_length(admin_history() #> '{changes,0,rows}') = 12, 'a very big change is cut short, with its real size');
+select t.ok(jsonb_array_length(admin_history(person => '5001') #> '{changes,0,rows}') = 1, 'on a person''s page only their part of it shows');
+select t.ok(admin_history(person => '5001') #>> '{changes,4,count}' = '3', 'but with the rest of their own registration');
+reset role;
+insert into app.audit_log (at, who, action, what, old_row, new_row)
+  select now() - interval '1 hour', 'admin@x.com', 'insert', 'trusses', null, jsonb_build_object('entry', x, 'number', x) from (values (:entry), (900001)) v(x);
+set role authenticated;
+select t.ok((select jsonb_agg(c -> 'count') from jsonb_array_elements(admin_history(entry => :entry) -> 'changes') c where c #>> '{rows,0,what}' = 'trusses') = '[1]', 'an entry does not show other teams handled at the same time');
+reset role; delete from app.audit_log where what = 'trusses' and (new_row ->> 'entry')::int in (:entry, 900001); set role authenticated;
+do $$ declare b bigint; h jsonb; seen int := 0; ids bigint[] := '{}'; pages int := 0; begin
+  loop
+    h := admin_history(before => b); pages := pages + 1;
+    ids := ids || (select array_agg((x ->> 'id')::bigint) from jsonb_array_elements(h -> 'changes') x);
+    b := (h ->> 'next')::bigint; exit when b is null or pages > 9;
+  end loop;
+  perform t.ok(pages = 3 and cardinality(ids) = 52 and (select count(distinct x) from unnest(ids) x) = 52, 'paging shows every change once');
+end $$;
+
+---------------------------------------------------------------- errors
+
+reset role; select t.as('h1@x.com'); set role authenticated;
+select report_error('{"title": "The pass section did not show", "page": "My pass", "saw": "Sorry", "detail": "x is null at 12", "message": "x is null at 12", "device": "Chrome, Android"}');
+select report_error('{"title": "The pass section did not show", "page": "My pass", "saw": "Sorry", "detail": "x is null at 99", "message": "x is null at 99", "device": "Chrome, Android", "ago": 3600}');
+select t.fails('select * from app.errors', 'permission denied', 'nobody reads the error table directly');
+reset role; select t.as(null); set role anon;
+select report_error('{"title": "Sign in with Google failed", "page": "Sign in", "message": "denied"}');
+select report_error('"rubbish"'), report_error(null), report_error('{"title": ""}'), report_error('{"title": "x", "ago": "soon"}'), report_error('{"title": {"a": 1}, "ago": 1e300}');
+reset role; select t.as('admin@x.com'); set role authenticated;
+select t.ok((select x ->> 'times' = '2' and x #>> '{hits,0,name}' = 'Hist One' and x #>> '{hits,0,who}' = 'person' from jsonb_array_elements(admin_errors()) x where x ->> 'page' = 'My pass'), 'the same problem is one error, with who hit it');
+select t.ok((select x #>> '{hits,0,who}' = 'signed out' and x #>> '{hits,0,id}' is null from jsonb_array_elements(admin_errors()) x where x ->> 'page' = 'Sign in'), 'a visitor''s error is saved without a name');
+select t.ok(jsonb_array_length(admin_errors('5001')) = 1 and jsonb_array_length(admin_errors('5003')) = 0, 'a person''s page gets only their errors');
+select x ->> 'id' as err from jsonb_array_elements(admin_errors()) x where x ->> 'page' = 'My pass' \gset
+select admin_new_errors() as fresh \gset
+select admin_fix_error(:err, true);
+select t.ok(admin_new_errors() = :fresh - 1, 'marking as fixed takes it off the new ones');
+reset role; select t.as('h1@x.com'); set role authenticated;
+select report_error('{"title": "The pass section did not show", "page": "My pass", "message": "x is null at 5", "ago": 7200}');
+reset role; select t.as('admin@x.com'); set role authenticated;
+select t.ok(admin_new_errors() = :fresh - 1, 'an old one sent late does not bring it back');
+reset role;
+update app.errors set fixed_at = now() - interval '1 minute' where id = :err;
+select t.as('h1@x.com'); set role authenticated;
+select report_error('{"title": "The pass section did not show", "page": "My pass", "message": "x is null at 5"}');
+reset role; select t.as('admin@x.com'); set role authenticated;
+select t.ok(admin_new_errors() = :fresh, 'happening again does');
+select t.fails('select admin_fix_error(999999, true)', 'no longer in the list', 'an error that is gone cannot be fixed');
+reset role; select t.as('h1@x.com'); set role authenticated;
+do $$ begin for i in 1..50 loop perform report_error(jsonb_build_object('title', 'Flood ' || chr(64 + i), 'message', i)); end loop; end $$;
+reset role;
+select t.ok((select count(*) from app.error_hits where profile = 5001) = 30, 'one person can send 30 an hour');
+select t.as(null); set role anon;
+do $$ begin for i in 1..90 loop perform report_error(jsonb_build_object('title', 'Anon flood')); end loop; end $$;
+reset role;
+select t.ok((select count(*) from app.error_hits where profile is null) between 50 and 60, 'and visitors 60 together');
+select t.ok((select max(n) from (select count(*) n from app.error_hits group by error) x) <= 50, 'only the newest 50 times are kept for a problem');
+update app.errors set last_at = now() - interval '31 days'; update app.error_hits set at = now() - interval '31 days', saved_at = at;
+select t.as('h3@x.com'); set role authenticated;
+select report_error('{"title": "New one"}');
+reset role;
+select t.ok((select count(*) from app.errors) = 1 and (select count(*) from app.error_hits) = 1, 'errors are deleted after 30 days');
+select t.ok((select count(*) from app.audit_log where what like 'error%') = 0, 'errors do not fill the history');
+select t.as('admin@x.com');

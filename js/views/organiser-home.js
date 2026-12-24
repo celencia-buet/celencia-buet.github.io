@@ -21,7 +21,8 @@
       [pending, word(pending, "payment", "payments"), " to check", "Check now", "pay"],
       [small, word(small, "team", "teams"), " not complete", "See them", "more", "teams"],
       [unis, word(unis, "new university", "new universities"), " to add or merge", "Review", "more", "universities"],
-      [pairs, word(pairs, "possible duplicate", "possible duplicates"), "", "Review", "people"]
+      [pairs, word(pairs, "possible duplicate", "possible duplicates"), "", "Review", "people"],
+      [store.state.newErrors, word(store.state.newErrors, "new error", "new errors"), " on the site", "See them", "more", "errors"]
     ].filter(function (x) { return x[0]; });
     var backup = C.views.backupReminder(app);
     if (backup.row) rows.push(backup.row);

@@ -21,7 +21,7 @@ psql(from, "insert into app.kits (profile, station, given_by, given_at) select n
 psql(from, "update app.trusses set place = nextval('app.truss_place') where station is not null;");
 psql(from, `insert into app.universities (name, approved) values ('${nasty.replace(/'/g, "''")}', false);`);
 
-const tables = psql(from, "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'app' and tablename <> 'backups';").split(",");
+const tables = psql(from, "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'app' and tablename not in ('backups', 'errors', 'error_hits');").split(",");
 ok(tables.join() === restore.tables.slice().sort().join(), "the restore tool knows every table: " + tables.join(", "));
 
 const backup = JSON.parse(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admin_backup();").split("\n").pop());
@@ -30,7 +30,7 @@ ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admi
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
   "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
-  "../14-receiving.sql", "../15-truss.sql"];
+  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);
