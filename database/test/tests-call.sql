@@ -120,4 +120,7 @@ select t.ok(admin_history(kind => 'people') -> 'people' ? '90001', 'with the nam
 reset role;
 \ir ../19-ambassador-questions.sql
 select t.ok((select page ->> 'get' from app.call_setup) like 'T-shirt%' and not (select page ? 'todo' from app.call_setup), 'running 19 again keeps the text');
+-- Supabase refuses these from the website ("UPDATE requires a WHERE clause"); a plain PostgreSQL does not, so look for them.
+select t.ok(not exists (select 1 from pg_proc p, regexp_matches(regexp_replace(p.prosrc, '--[^\n]*', '', 'g'), '((?:\mupdate\s+app\.|\mdelete\s+from\s+app\.)[^;]*)', 'gi') m
+  where p.pronamespace in ('public'::regnamespace, 'app'::regnamespace) and m[1] !~* '\mwhere\M'), 'every update and delete in a function has a where');
 \o

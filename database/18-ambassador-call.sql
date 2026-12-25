@@ -166,7 +166,7 @@ begin
     if s.opens_at is null or s.closes_at is null then perform app.fail('Choose both dates.', 'closes'); end if;
     if s.closes_at <= s.opens_at then perform app.fail('The last day must be after the first.', 'closes'); end if;
   end if;
-  update app.call_setup set opens_at = s.opens_at, closes_at = s.closes_at, form_url = s.form_url;
+  update app.call_setup set opens_at = s.opens_at, closes_at = s.closes_at, form_url = s.form_url where only_row;
 end $$;
 
 create or replace function public.admin_choose(member_id text, choice text) returns void
@@ -210,7 +210,7 @@ begin
     if not exists (select 1 from app.ambassadors b where b.profile = a.profile)
       then perform public.admin_add_ambassador(app.code(a.profile), places, app.name_code(a.profile)); end if;
   end loop;
-  update app.call_setup set published_at = now();
+  update app.call_setup set published_at = now() where only_row;
   return n;
 end $$;
 

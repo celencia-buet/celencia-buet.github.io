@@ -54,7 +54,7 @@
 
   function filterBox(d, at, redraw) {
     var h = C.ui.h;
-    return h("div", { class: "filters" }, FILTERS.map(function (f) {
+    return h("div", { class: "ap-filters" }, FILTERS.map(function (f) {
       var values = d.list.map(f[2]).filter(function (v, i, all) { return v && all.indexOf(v) === i; });
       var order = { year: C.callYears, role: C.callRoles, reach: C.callReach }[f[0]];
       values.sort(order ? function (a, b) { return order.indexOf(a) - order.indexOf(b); } : undefined);

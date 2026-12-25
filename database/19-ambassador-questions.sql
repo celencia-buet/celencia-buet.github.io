@@ -150,7 +150,14 @@ begin
     if s.opens_at is null or s.closes_at is null then perform app.fail('Choose both dates.', 'closes'); end if;
     if s.closes_at <= s.opens_at then perform app.fail('The last day must be after the first.', 'closes'); end if;
   end if;
-  update app.call_setup set opens_at = s.opens_at, closes_at = s.closes_at, form_url = s.form_url, page = s.page;
+  update app.call_setup set opens_at = s.opens_at, closes_at = s.closes_at, form_url = s.form_url, page = s.page where only_row;
+end $$;
+
+-- Supabase refuses an update without "where" when it comes from the website. An earlier copy of file 18 had one here.
+do $$
+declare d text := pg_get_functiondef('public.admin_publish_call(int)'::regprocedure);
+begin
+  if position('published_at = now();' in d) > 0 then execute replace(d, 'published_at = now();', 'published_at = now() where only_row;'); end if;
 end $$;
 
 -- The full backup already copies whole rows, so only its version changes (the restore tool reads it).
