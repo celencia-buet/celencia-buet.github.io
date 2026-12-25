@@ -22,6 +22,7 @@
     return h("section", { class: "sheet contest-card", "data-card": seg.id },
       h("h2", null, "Summary"),
       h("p", { class: "hint" }, kind(seg)),
+      store.shownNumbers(seg.id).length ? null : h("p", { class: "joined-note" }, "No payment number yet. It cannot open until it has one."),
       seg.tba ? h("p", null, "Visitors see its name, time and place, marked TBA. It can open once its rules, team size and fee are added.") : null,
       h("p", null, h("b", null, numbers.entries), numbers.entries === 1 ? " entry, " : " entries, ",
         h("b", null, numbers.waiting), " to check"),
@@ -43,18 +44,38 @@
         "with the columns you last ticked for this contest under Settings."));
   }
 
+  // The bKash and Nagad numbers people see when they pay for this contest.
+  function numbersBox(app, seg) {
+    var h = C.ui.h, store = app.store, list = store.numbers(seg.id);
+    if (store.state.noNumbers) return h("section", { class: "sheet" }, h("h2", null, "Payment numbers"), h("p", null, "Run database/20-payments.sql in Supabase first."));
+    return h("section", { class: "sheet formbox" }, h("h2", null, "Payment numbers"),
+      h("p", { class: "hint" }, "People see all the shown ones when they pay for this contest, and mark the one they used. One bKash and one Nagad is usually enough."),
+      list.length ? list.map(function (n) {
+        var name = n.method + " " + C.text.localPhone(n.number);
+        return h("div", { class: "setrow", "data-number": n.method + "|" + n.number },
+          h("div", null, h("b", null, C.text.localPhone(n.number)), h("small", null, n.method + (n.shown ? "" : ", hidden"))),
+          h("div", { class: "row" }, C.ui.button(n.shown ? "Hide" : "Show", function () {
+            app.run(store.setNumber(seg.id, n.method, n.number, !n.shown), name + (n.shown ? " is hidden" : " is shown"));
+          }, "quiet small"), C.ui.confirmButton("Remove", function () { app.run(store.removeNumber(seg.id, n.method, n.number), "Number removed"); })));
+      }) : h("p", { class: "joined-note" }, "No number yet. The contest cannot open until it has one."),
+      app.form(h("div", { class: "grid-pair" }, C.ui.field("method", "Method", null, ["bKash", "Nagad"]),
+        C.ui.field("number", "Number", { type: "tel", placeholder: "01712345678", autocomplete: "off" })), "Add number",
+        function (d) { return store.setNumber(seg.id, d.method, d.number, true); }, "Number added"));
+  }
+
   function page(app, seg, numbers, part) {
     var h = C.ui.h, store = app.store;
     // The queue screens belong to one contest. Until it is chosen, any team contest can become it.
     var noQueue = !app.config.segments.some(function (x) { return store.hasQueue(x.id); });
     var day = store.hasQueue(seg.id) || (noQueue && seg.type === "team");
-    var parts = [["", "Summary"]].concat(day ? [["day", "Test queue"]] : [], [["form", "Google Form"]]);
+    var parts = [["", "Summary"]].concat(day ? [["day", "Test queue"]] : [], [["numbers", "Payment numbers"], ["form", "Google Form"]]);
     if (!parts.some(function (p) { return p[0] === part; })) part = "";
     return h("div", { class: "stack" },
       h("div", null, C.ui.button("All contests", function () { app.tab("contests"); }, "quiet small")),
       h("div", { class: "row contest-head" }, h("h1", { class: "page-title" }, seg.name), state(app, seg)),
       C.ui.chips(parts, part, function (v) { app.tab("contests", seg.id + (v ? "/" + v : "")); }),
       part === "day" ? C.ui.safe("test queue", function () { return C.views.organiserTruss(app); })
+        : part === "numbers" ? C.ui.safe("payment numbers", function () { return numbersBox(app, seg); })
         : part === "form" ? C.ui.safe("form link", function () {
             return C.views.formBox(app, seg.id, "For a contest that collects files. The person who registered sees a Submit your file button once the payment is confirmed.");
           })

@@ -26,11 +26,20 @@
       few ? " This contest needs at least " + seg.minMembers + "." : "", " Only people who accept can compete and collect a kit.");
   }
 
-  function moneyBack(r) {
-    if (r.payment.status === "rejected") return "Money back is not held while the payment is rejected.";
-    if (!r.hasToken) return "No money back: this code has no place for this registration.";
-    return r.payment.status === "verified" ? "Money back: yes. Part of this fee comes back through your ambassador or club after the contest."
-      : "Part of this fee can come back to you. It counts once the payment is confirmed.";
+  // What was sent, and from where to where. One line for each payment.
+  function paid(p) {
+    var h = C.ui.h, to = C.views.sentTo(p);
+    return h("p", { class: "hint" }, C.ui.money(p.amount) + " from " + C.text.localPhone(p.sender) + " to " + (to || p.method) + ", transaction " + p.trxId);
+  }
+
+  // The last place on the code was gone when they paid: only the difference is asked for.
+  function rest(app, r) {
+    var h = C.ui.h, p = r.payment;
+    return h("div", { class: "owed" }, h("h3", null, C.ui.money(p.owed) + " is left to pay"),
+      h("p", null, "Your first payment is saved and you are registered. The last place on the code was taken before your payment details came, so please send only the difference."),
+      app.form(C.views.paymentFields(app, { amount: p.owed, numbers: p.numbers && p.numbers.length ? p.numbers : app.store.shownNumbers(r.segmentId),
+        rows: [["Registration fee", C.ui.money(p.amount + p.owed)], ["Already sent", "- " + C.ui.money(p.amount), "off"]] }),
+        "Send for checking", function (d) { return app.store.payRest(app.session.me, r.id, d); }, "Payment details received"));
   }
 
   // Button to the contest's Google Form, for files.
@@ -87,11 +96,12 @@
       r.teamName ? memberList(app, r, isLeader && !locked) : null,
       app.store.infoText(r) ? h("p", null, app.store.infoText(r)) : null,
       isLeader ? answerEditor(app, seg, r) : null,
-      p.status === "pending" ? h("p", { class: "hint" }, "The organisers are checking the payment.") : null,
+      p.status === "pending" && !p.owed ? h("p", { class: "hint" }, "The organisers are checking the payment.") : null,
       p.status === "verified" ? h("p", null, "You are confirmed for this contest.") : null,
       submission(app, r),
-      isLeader ? h("p", { class: "hint" }, p.method + " " + C.text.localPhone(p.sender) + ", transaction " + p.trxId + ", ৳" + p.amount) : null,
-      isLeader && r.refCode ? h("p", { class: "hint" }, "Code " + r.refCode + ". " + moneyBack(r)) : null);
+      isLeader ? [paid(p), p.second ? paid(p.second) : null] : null,
+      isLeader && r.refCode ? h("p", { class: "hint" }, "Code " + r.refCode + (p.discount ? ": " + C.ui.money(p.discount) + " off." : ".") + " Your one code is used.") : null);
+    if (isLeader && p.owed && p.status === "pending") card.append(rest(app, r));
 
     var openSlot = r.members.filter(function (m) { return m.status !== "declined"; }).length < seg.maxMembers;
     if (seg.type === "team" && locked) card.append(h("p", { class: "hint" }, LOCKED));
@@ -103,8 +113,8 @@
     }
     if (p.status === "rejected" && isLeader) {
       card.append(
-        h("p", { class: "error" }, "The organisers could not match this payment. Check the details and send them again."),
-        app.form(C.views.paymentFields(app, p.amount), "Send payment details again",
+        h("p", { class: "error" }, "The organisers could not match this payment. Check the details and send them again." + (p.second ? " Start with the first one, " + C.ui.money(p.amount) + ". Then send the second one again too." : "")),
+        app.form(C.views.paymentFields(app, { amount: p.amount, late: true, numbers: p.numbers && p.numbers.length ? p.numbers : app.store.shownNumbers(r.segmentId) }), "Send payment details again",
           function (d) { return app.store.resubmitPayment(me, r.id, d); }, "Payment details sent"),
         C.ui.button("Cancel this registration", function () { app.run(app.store.cancelRejected(me, r.id), "Registration cancelled"); }, "quiet small"));
     }

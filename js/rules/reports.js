@@ -4,6 +4,10 @@
   C.rules.reports = function (ctx) {
     var config = ctx.config, state = ctx.state, api = ctx.api;
 
+    // Money sent for an entry, with the second payment if there is one.
+    function sent(r) { return r.payment.amount + (r.payment.second ? r.payment.second.amount : 0); }
+    api.sent = sent;
+
     // Unique people who joined at least one registration with one of these payment states.
     function peopleWith(statuses, segId) {
       var ids = new Set();
@@ -26,11 +30,11 @@
         var paid = live.filter(function (r) { return r.payment.status === "verified"; });
         return { id: seg.id, name: seg.name, type: seg.type, entries: live.length,
                  confirmed: paid.length, waiting: live.length - paid.length,
-                 money: paid.reduce(function (sum, r) { return sum + r.payment.amount; }, 0),
+                 money: paid.reduce(function (sum, r) { return sum + sent(r); }, 0),
                  people: peopleWith(["pending", "verified"], seg.id).length };
       });
       var money = state.regs.reduce(function (acc, r) {
-        acc[r.payment.status] += r.payment.amount; return acc;
+        acc[r.payment.status] += sent(r); return acc;
       }, { pending: 0, verified: 0, rejected: 0 });
       return { profiles: state.users.length, expected: expected.length, confirmed: confirmed.length,
                sizes: sizes, segments: segments, money: money };
@@ -80,36 +84,30 @@
       return api.toCsv(rows);
     };
 
-    // Who gets money back under each code: everyone who typed it, plus each ambassador's own registrations
-    // (those need no code and use no place). Club presidents get nothing back on their own.
-    // Pass a code to get only its lines. How much each gets back is not decided, so only fees are listed.
-    api.moneyBackLines = function (only) {
+    // Who registered with each code, plus each ambassador's own registrations (those need no code and use no place).
+    // Pass a code to get only its lines.
+    api.codeLines = function (only) {
       var list = api.ambassadorList() || [], byCode = {}, byAmbassador = {};
       list.forEach(function (a) { byCode[a.code] = a; if (a.kind === "amb") byAmbassador[a.id] = a; });
       return state.regs.map(function (r) {
         var own = byAmbassador[r.leaderId], isOwn = !!own && !r.hasToken;
-        // An ambassador's own registration is listed under their own code, unless it holds a place on another's.
         return { reg: r, own: isOwn, code: isOwn ? own.code : r.refCode };
       }).filter(function (x) { return x.code && (!only || x.code === only); })
         .sort(function (a, b) { return a.code.localeCompare(b.code) || b.own - a.own; })
         .map(function (x) {
-          var p = x.reg.payment;
-          var due = p.status === "verified" ? "Yes" : p.status === "pending" ? "After the payment is confirmed" : "No";
-          if (x.own) due = due === "Yes" ? "Yes, own fee" : due;
-          else if (!x.reg.hasToken) due = "No";
-          return { code: x.code, holder: byCode[x.code] || {}, reg: x.reg, user: api.user(x.reg.leaderId),
-                   own: x.own, due: due, payment: PAYMENT[p.status] };
+          return { code: x.code, holder: byCode[x.code] || {}, reg: x.reg, user: api.user(x.reg.leaderId), own: x.own, payment: PAYMENT[x.reg.payment.status],
+                   kind: x.own ? "Ambassador's own registration" : x.reg.hasToken ? "Used the code" : "Rejected, place given back" };
         });
     };
 
     // The same lines as rows for a spreadsheet, headings first.
-    api.moneyBackRows = function (only) {
+    api.codeRows = function (only) {
       return [["Code", "Type", "Club", "Holder ID", "Holder name", "Holder phone", "Contest", "Team", "ID", "Name",
-        "Method", "Paid from", "Fee paid", "Payment status", "Money back"]].concat(api.moneyBackLines(only).map(function (x) {
-          var a = x.holder, r = x.reg, p = r.payment;
+        "Paid", "Discount", "Payment status", "What"]].concat(api.codeLines(only).map(function (x) {
+          var a = x.holder, r = x.reg;
           return [x.code, a.kind === "club" ? "Club" : a.kind ? "Ambassador" : "", a.club || "", a.id || "", a.name || "",
             a.phone ? C.text.localPhone(a.phone) : "", api.segment(r.segmentId).name, r.teamName, x.user.id, x.user.name,
-            p.method, C.text.localPhone(p.sender), p.amount, x.payment, x.due];
+            sent(r), r.payment.discount || 0, x.payment, x.kind];
         }));
     };
 

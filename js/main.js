@@ -250,11 +250,6 @@
     readAddress();
     app.render();
     app.store.start().then(function () {
-      // Only a problem once people can register and pay.
-      if (/X/.test(CONFIG.payTo) && CONFIG.segments.some(function (x) { return x.open && !x.tba; })) {
-        strip.hidden = false;
-        strip.textContent = "Test version. Do not send money.";
-      }
       if (failed) {
         var reason = decodeURIComponent(failed[1].replace(/\+/g, " "));
         C.ui.toast("Sign-in failed: " + reason);

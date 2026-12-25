@@ -5,9 +5,6 @@ var CONFIG = {
   registrationWindow: "8 January to 22 January 2027",
   eventDay: "29 January 2027",
   editAnswersUntil: "2027-01-25",   // last day people can change their contest answers (YYYY-MM-DD)
-  // Ambassador codes, demo only (the live site reads app.settings.token_per):
-  // "entry" = every contest registration takes one place, "person" = one place covers all of a person's.
-  tokenPer: "entry",
   // The real database. Both values are meant to be public. NEVER put a "secret" or "service_role" key here.
   // On the live site, contests, universities, dates and the payment number come from the database
   // (Supabase table editor, schema "app"), and the matching values below are used only by the offline demo.
@@ -84,7 +81,9 @@ var CONFIG = {
              bring: "Bring your university ID card." }
   },
   idPrefix: "CEL-",
-  payTo: "01XXXXXXXXX",            // demo placeholder, not a real number
+  // Demo only. On the live site each contest's numbers and the discount are set on the Admin pages.
+  payNumbers: [["bKash", "+8801XXXXXXX11"], ["Nagad", "+8801XXXXXXX12"]],   // placeholders, not real numbers
+  discount: 50,                    // taka off with a code
   tshirtSizes: ["S", "M", "L", "XL", "XXL"],
   // Each contest: id (never change it once people register), name, type "solo" or "team", fee,
   // maxMembers, date, venue, about, rules, and the extra questions asked at registration (fields).

@@ -3,6 +3,11 @@
   "use strict";
   C.views = C.views || {};
 
+  // "From 01812-345678 to bKash 01712-345678". Used by payment checkers too.
+  C.views.payPath = function (p) {
+    return C.ui.h("div", { class: "hint" }, "From " + C.text.localPhone(p.sender) + " to " + (C.views.sentTo(p) || p.method));
+  };
+
   // One payment with its buttons. Search results use it too.
   C.views.paymentRow = function (app, r) {
     var h = C.ui.h, store = app.store, p = r.payment, org = C.views.organiserState(app);
@@ -16,16 +21,18 @@
       }, cls);
     };
     var about = [store.segment(r.segmentId).name, r.teamName,
-      r.refCode ? "code " + r.refCode + (r.hasToken || p.status === "rejected" ? "" : ", no money back") : null]
+      r.refCode ? "code " + r.refCode + (p.discount ? ", " + C.ui.money(p.discount) + " off" : "") : null]
       .filter(Boolean).join(", ");
     row = h("div", { class: "pay-row", "data-trx": p.trxId },
       h("div", { class: "pay-trx" }, h("strong", null, p.trxId),
-        h("div", { class: "hint" }, p.method + " " + C.text.localPhone(p.sender))),
+        C.views.payPath(p),
+        p.second ? h("div", { class: "pay-second" }, h("b", null, "And " + C.ui.money(p.second.amount) + ", " + p.second.trxId), C.views.payPath(p.second)) : null,
+        p.owed ? h("div", { class: "pay-second" }, h("b", null, C.ui.money(p.owed) + " still to come")) : null),
       h("div", { class: "pay-amount" }, C.ui.money(p.amount)),
       h("div", { class: "pay-who" }, h("b", null, u.name), " " + u.id, h("div", { class: "hint" }, about)),
       h("div", { class: "row" },
         p.status === "pending"
-          ? [set("verified", "Confirm", "Payment confirmed", "small ok"), set("rejected", "Reject", "Payment rejected", "quiet small danger")]
+          ? [p.owed ? null : set("verified", "Confirm", "Payment confirmed", "small ok"), set("rejected", "Reject", "Payment rejected", "quiet small danger")]
           : [C.ui.badge(p.status), set("pending", "Undo", "Moved back to checking", "quiet small")],
         C.ui.button("Manage", function () { app.go("#/manage/entry/" + r.id); }, "quiet small")));
     return row;
@@ -52,7 +59,7 @@
           at.filter, function (v) { choose("filter", v); }),
         contest),
       h("section", { class: "sheet" },
-        h("p", { class: "hint" }, "Match each transaction ID and amount with your bKash or Nagad statement before confirming. Oldest first."),
+        h("p", { class: "hint" }, "Match each transaction ID and amount with the bKash or Nagad statement before confirming. The amount already has any discount taken off. Oldest first."),
         shown.items.length ? shown.items.map(function (r) { return C.views.paymentRow(app, r); })
           : h("p", null, "Nothing here."),
         shown.nav));

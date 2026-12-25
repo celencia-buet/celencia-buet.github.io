@@ -10,8 +10,8 @@
         C.ui.button("Download participants (CSV)", function () {
           C.views.downloadCsv(app, "celencia-participants.csv", function () { return app.store.csv(); });
         }),
-        C.ui.button("Download money back list (CSV)", function () {
-          C.views.downloadCsv(app, "celencia-money-back.csv", function () { return app.store.toCsv(app.store.moneyBackRows()); });
+        C.ui.button("Download code list (CSV)", function () {
+          C.views.downloadCsv(app, "celencia-codes.csv", function () { return app.store.toCsv(app.store.codeRows()); });
         }, "quiet")),
       app.live ? null : h("div", { class: "row" },
         C.ui.button("Reload sample data", function () { app.resetData(C.sampleState(app.config), "Sample data loaded"); }, "quiet small"),
@@ -55,7 +55,7 @@
     review.disabled = !waiting;
     return h("div", { class: "menus" },
       card("notices", "Notices", "Write a notice, or remove an old one. An important one is a yellow banner on every page.", open("notices", "Write a notice")),
-      card("lists", "Lists and downloads", "Make a list for another organiser, participants CSV, money back list, T-shirt sizes.",
+      card("lists", "Lists and downloads", "Make a list for another organiser, participants CSV, who used which code, T-shirt sizes.",
         open("lists", "Make a list", "quiet")),
       card("universities", "New universities" + (waiting ? " (" + waiting + ")" : ""),
         waiting ? "Add to the list or merge with an existing one." : "Nothing waiting. Names typed under Not listed appear here.",

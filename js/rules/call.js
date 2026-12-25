@@ -29,12 +29,16 @@
       : /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)*linkedin\.com\/[^\s"<>]+)$/i);
     return m && String(url).length <= 300 ? "https://" + m[1] : "";
   }
+  // Clubs name their posts differently, so these two write theirs out.
+  function hasPost(role) { return role === "Executive" || role === "Top post"; }
+  C.callHasPost = hasPost;
+
   // The form's fields as one set of answers. What does not apply is left out.
   C.callAnswers = function (d) {
     return { year: d.year || "", department: C.text.collapse(d.department === "Other" ? d.department_other : d.department),
       facebook: String(d.facebook || "").trim(), linkedin: String(d.linkedin || "").trim(),
       whatsapp: d.same_whatsapp ? "" : String(d.whatsapp || "").trim(),
-      role: d.role || "", club: d.role === "None" ? "" : C.text.collapse(d.club),
+      role: d.role || "", post: hasPost(d.role) ? C.text.collapse(d.post) : "", club: d.role === "None" ? "" : C.text.collapse(d.club),
       before: d.before || "", before_text: d.before === "Yes" ? C.text.lines(d.before_text) : "", reach: d.reach || "", why: C.text.lines(d.why) };
   };
   // What is wrong with the form, by field. An empty object means it can be sent.
@@ -47,7 +51,8 @@
     if (a.linkedin && !social(a.linkedin, "linkedin")) e.linkedin = "Paste the link to your LinkedIn profile, or leave it empty.";
     if (!d.same_whatsapp && !C.text.phone(a.whatsapp)) e.whatsapp = "Enter an 11 digit Bangladeshi mobile number.";
     if (C.callRoles.indexOf(a.role) < 0) e.role = "Choose your role.";
-    else if (a.role !== "None" && a.club.length < 2) e.club = "Write the name of your club or chapter.";
+    else if (hasPost(a.role) && a.post.length < 2) e.post = "Write your post in the club.";
+    if (a.role && a.role !== "None" && a.club.length < 2) e.club = "Write the name of your club or chapter.";
     if (C.callReach.indexOf(a.reach) < 0) e.reach = "Choose how many.";
     if (["Yes", "No"].indexOf(a.before) < 0) e.before = "Choose yes or no.";
     else if (a.before === "Yes" && a.before_text.length < 3) e.before_text = "Write where, in a few words.";

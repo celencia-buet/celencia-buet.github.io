@@ -11,6 +11,7 @@
       at.seen = store.queue;
       at.order = store.queue.slice().sort(function (a, b) { return (a.status !== "pending") - (b.status !== "pending"); });
     }
+    var contests = store.queue.map(function (p) { return p.contest; }).filter(function (c, i, all) { return all.indexOf(c) === i; });
     var waiting = store.queue.filter(function (p) { return p.status === "pending"; }).length;
 
     function item(p) {
@@ -25,10 +26,13 @@
       li = h("li", { class: "payment" },
         h("div", null,
           h("strong", null, p.trx_id),
-          h("div", null, "৳" + p.amount + " by " + p.method + " from " + C.text.localPhone(p.sender)),
-          h("div", { class: "hint" }, p.contest)),
+          h("div", null, h("b", null, "Expect " + C.ui.money(p.amount))),
+          C.views.payPath(p),
+          p.second ? h("div", { class: "pay-second" }, h("b", null, "And " + C.ui.money(p.second.amount) + ", " + p.second.trx), C.views.payPath(p.second)) : null,
+          p.owed ? h("div", { class: "pay-second" }, h("b", null, C.ui.money(p.owed) + " still to come")) : null,
+          h("div", { class: "hint" }, p.contest + (p.discount ? ", " + C.ui.money(p.discount) + " off with a code" : ""))),
         p.status === "pending" ? h("div", { class: "row" },
-          set("verified", "Confirm", "Payment confirmed", "small ok"), set("rejected", "Reject", "Payment rejected", "quiet small danger"))
+          p.owed ? null : set("verified", "Confirm", "Payment confirmed", "small ok"), set("rejected", "Reject", "Payment rejected", "quiet small danger"))
           : C.ui.badge(p.status));
       return li;
     }
@@ -38,7 +42,7 @@
     function show() {
       var q = at.q.replace(/[\s\-]/g, "").toUpperCase();
       var found = at.order.filter(function (p) {
-        return !q || (p.trx_id + " " + C.text.localPhone(p.sender).replace("-", "")).indexOf(q) >= 0;
+        return !q || (p.trx_id + " " + (p.second ? p.second.trx + " " : "") + C.text.localPhone(p.sender).replace("-", "")).indexOf(q) >= 0;
       });
       var shown = C.ui.paged(found, at, show);
       list.replaceChildren(shown.items.length ? h("ul", { class: "plain" }, shown.items.map(item))
@@ -50,6 +54,7 @@
     return h("section", { class: "sheet narrow" },
       h("h2", null, "Payments to check"),
       h("p", null, waiting + " waiting."),
+      contests.length ? h("p", { class: "hint" }, "Showing " + contests.join(", ") + ".") : null,
       h("p", { class: "hint" }, "Confirm only when the transaction ID and amount match the bKash or Nagad statement. " +
         "You cannot undo, so ask the admin if you make a mistake."),
       box, list,

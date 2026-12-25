@@ -37,7 +37,7 @@
     var department = field("department", "Department", val(other ? "Other" : x.department), C.callDepartments.concat("Other"));
     var typed = field("department_other", "Your department", val(other ? x.department : "", { maxlength: 80 }));
     var role = field("role", "Your role in a club or chapter", val(x.role), C.callRoles);
-    var top = h("p", { class: "hint" }, "Top post means president, vice president, general secretary or similar.");
+    var post = field("post", "Your post there", val(x.post, { maxlength: 80, placeholder: "As your club calls it, like Joint Secretary" }));
     var club = field("club", "Name of the club or chapter", val(x.club, { maxlength: 100 }));
     var before = field("before", "Have you been a campus ambassador before?", val(x.before), ["No", "Yes"]);
     var beforeText = area("before_text", "Where, and what did you achieve?", x.before_text, { rows: 2, maxlength: 300 });
@@ -49,7 +49,7 @@
       var value = function (f) { return f.querySelector("select").value; };
       typed.hidden = value(department) !== "Other";
       club.hidden = !value(role) || value(role) === "None";
-      top.hidden = value(role) !== "Top post";
+      post.hidden = !C.callHasPost(value(role));
       beforeText.hidden = value(before) !== "Yes";
       whatsapp.hidden = same.checked;
     }
@@ -62,7 +62,7 @@
         field("facebook", "Facebook profile link", val(x.facebook, { inputmode: "url", placeholder: "facebook.com/your.name", maxlength: 300 })),
         field("linkedin", "LinkedIn link (optional)", val(x.linkedin, { inputmode: "url", maxlength: 300 })),
         h("label", { class: "check" }, same, h("span", null, "My WhatsApp is the phone number on my profile")), whatsapp,
-        h("div", { class: "pair" }, role, field("reach", "Students you can reach", val(x.reach), C.callReach)), top, club, before, beforeText,
+        h("div", { class: "pair" }, role, field("reach", "Students you can reach", val(x.reach), C.callReach)), post, club, before, beforeText,
         area("why", "Why should we choose you?", a && a.why, { rows: 5, maxlength: 600, placeholder: "A few sentences" }),
         a ? null : h("p", { class: "hint" }, "If you are selected, we will ask you for a photo later.")], a ? "Save changes" : "Apply",
         function (d) {
@@ -76,7 +76,7 @@
     var bare = function (url) { return String(url || "").replace(/^https:\/\/(www\.)?/, ""); };
     var facts = [["Name", u.name + ", " + u.id], ["University", u.university], ["Department", x.department], ["Year", a.year],
       ["Facebook", bare(x.facebook)], ["LinkedIn", bare(x.linkedin)], ["WhatsApp", x.facebook && C.text.localPhone(x.whatsapp || u.phone)],
-      ["Club role", x.role && (x.role === "None" ? "None" : x.role + ", " + x.club)], ["Experience", x.before === "Yes" ? x.before_text : x.before && "Not an ambassador before"],
+      ["Club role", x.role && (x.role === "None" ? "None" : (x.post || x.role) + ", " + x.club)], ["Experience", x.before === "Yes" ? x.before_text : x.before && "Not an ambassador before"],
       ["Can reach", x.reach && x.reach + " students"], ["Why you", a.why]].filter(function (f) { return f[1]; });
     return [h("h2", null, "Your application is in"),
       h("p", { class: "fine" }, "Nothing more to do now. " + RESULT),

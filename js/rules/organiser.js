@@ -25,7 +25,7 @@
       return r && api.segment(r.segmentId).type === "team" ? r : null;
     }
 
-    // Team name, contest answers and payment details. Status and amount paid stay as they are.
+    // Team name, contest answers and payment details. The code stays: the money was asked for with it.
     api.adminUpdateEntry = function (regId, input) {
       var r = api.reg(regId);
       if (!r) return C.result.message("This entry no longer exists.");
@@ -36,14 +36,16 @@
         else if (nameTaken(teamName, r.segmentId, r.id)) errors.teamName = "Another team in this contest already has this name.";
       }
       var details = api.checkInfo(seg, input.info, true);
-      var newCode = input.payment.refCode !== undefined && C.text.refCode(input.payment.refCode) !== (r.refCode || "");
-      var pay = api.checkPayment(input.payment, r.id, newCode ? r.leaderId : null);
+      var typed = C.readPayment(input.payment), pay = api.checkPayment(typed, r.id), amount = Number(input.payment.amount), owed = Number(input.payment.owed);
       Object.assign(errors, details.errors, pay.errors);
+      if (typed.trxId && r.payment.second && r.payment.second.trxId === C.text.trxId(typed.trxId)) errors.trxId = "This transaction ID is the second payment of this entry.";
+      if (!(amount >= 0 && Math.floor(amount) === amount)) errors.amount = "Enter the amount in taka.";
+      if (!(owed >= 0 && Math.floor(owed) === owed)) errors.owed = "Enter the amount in taka, or 0.";
+      else if (owed && r.payment.status === "verified") errors.owed = "Undo the confirmation first.";
       if (Object.keys(errors).length) return C.result.fields(errors);
       r.teamName = teamName;
       r.info = details.value;
-      if (newCode) { r.refCode = pay.refCode; api.holdToken(r); }
-      Object.assign(r.payment, { method: pay.value.method, sender: pay.value.sender, trxId: pay.value.trxId });
+      Object.assign(r.payment, { method: pay.value.method, sender: pay.value.sender, trxId: pay.value.trxId, to: typed.to, amount: amount, owed: owed });
       return done();
     };
 
@@ -97,6 +99,7 @@
     api.setContestOpen = function (segId, open) {
       if (api.segment(segId).type === "removed") return C.result.message("Unknown contest.");
       if (open && api.segment(segId).tba) return C.result.message("Add this contest's details first. It is still TBA.");
+      if (open && !api.shownNumbers(segId).length) return C.result.message("Add a payment number for this contest first.");
       state.closed = state.closed || {};
       state.closed[segId] = !open;
       return done();

@@ -29,10 +29,12 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/test/demo-contests.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/test/demo-contests.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
+        c.execute("insert into app.pay_numbers (contest_id, method, number) select c.id, m, '+8801711111111' from app.contests c, unnest(array['bKash', 'Nagad']) m")
+        c.execute("update app.settings set discount = 50")
 
 
 def rpc(email, name, args):
@@ -62,6 +64,12 @@ def rpc(email, name, args):
         except psycopg.Error as e:
             c.rollback()
             return {"data": None, "error": {"message": e.diag.message_primary, "details": e.diag.message_detail, "code": e.sqlstate}}
+
+
+def sql(q, args=None):
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        cur = c.execute(q, args)
+        return cur.fetchone() if cur.description else None
 
 
 def serve(route):
@@ -116,11 +124,11 @@ def make_profile(name, phone, sid):
 def pay(trx):
     """The second step of registering, after the details have been checked."""
     if page.locator("[name=trxId]").count() == 0:
-        page.click("button:text-is('Check and continue to pay')")
+        page.click("button:text-is('Continue to payment')")
         page.wait_for_selector("[name=trxId], .signup .error:not(:empty)")
         if page.locator("[name=trxId]").count() == 0:
             return
-    page.check("[name=method][value=bKash]")
+    page.check("[name=paidTo][value='bKash|+8801711111111']")
     page.fill("[name=sender]", "01711000001")
     page.fill("[name=trxId]", trx)
     page.click("button:text-is('Register')")
@@ -183,7 +191,7 @@ with sync_playwright() as p:
     page.click("#tab-participant")
     check("visitor gets the Google button", see("Continue with Google"))
     check("visitor has no organiser tab", page.locator("#tab-organiser").is_hidden())
-    check("test banner is shown", "Do not send money" in page.inner_text(".demo-strip"))
+    check("no demo strip on the live site", page.locator(".demo-strip").is_hidden())
 
     sign_in("a@x.com")
     check("new person is asked for a profile", see("Create your profile"))
@@ -204,7 +212,7 @@ with sync_playwright() as p:
     page.select_option("[name=info_year]", "2nd")
     pay("TRX00000001")
     check("solo registration is saved", see("Your registration"))
-    check("reference code is saved and shown", see("Code AMB07."))
+    check("reference code is saved and shown", see("Code AMB07: ৳50 off."))
     page.click("text=Edit answers")
     page.select_option("[name=info_year]", "3rd")
     page.click("text=Save answers")
@@ -225,7 +233,7 @@ with sync_playwright() as p:
     open_contest("team")
     page.fill("[name=teamName]", "Null Pointers")
     page.fill("[name=member1]", "CEL-11111")
-    page.click("button:text-is('Check and continue to pay')")
+    page.click("button:text-is('Continue to payment')")
     check("a wrong teammate ID is caught before paying", see("does not exist") and page.locator("[name=trxId]").count() == 0)
     page.fill("[name=member1]", nadia)
     pay("TRX00000001")
@@ -362,7 +370,10 @@ with sync_playwright() as p:
     page.fill("[name=email]", "money@x.com")
     page.select_option("[name=role]", "payments")
     page.click("text=Give access")
-    check("admin adds a checker", see("money@x.com"))
+    check("a checker needs a contest", see("Choose at least one contest"))
+    page.check("[data-contest=solo]"); page.check("[data-contest=team]")
+    page.click("text=Give access")
+    check("admin adds a checker", see("Payment checker: Solo Challenge, Team Challenge"))
 
     switch("money@x.com")
     page.wait_for_selector("#tab-organiser:visible")
@@ -379,7 +390,7 @@ with sync_playwright() as p:
     switch("a@x.com")
     page.wait_for_selector(".pass")
     open_contest("solo")
-    page.check("[name=method][value=Nagad]")
+    page.check("[name=paidTo][value='Nagad|+8801711111111']")
     page.fill("[name=sender]", "01711000001")
     page.fill("[name=trxId]", "TRX00000003")
     page.click("text=Send payment details again")
@@ -467,9 +478,9 @@ with sync_playwright() as p:
         c.execute("update app.profiles set name = 'Arif Hasan' where name = 'Arif Changed'")
     page.wait_for_selector("#export-contest")
     with page.expect_download() as dl:
-        page.click("text=Download money back list")
+        page.click("text=Download code list")
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
-    check("money back list downloads", '"AMB07"' in csv and "Arif Hasan" in csv)
+    check("the code list downloads", '"AMB07"' in csv and "Arif Hasan" in csv)
 
     tab("Ambassadors")
     page.click("text=Add a code")
@@ -485,11 +496,11 @@ with sync_playwright() as p:
     page.click("button.chip:has-text('Confirmed')")
     pay_row("TRX00000002").locator("text=Manage").click()
     page.fill("[name=teamName]", "Renamed")
-    page.fill("[name=refCode]", "FIX9")
+    page.fill("[name=amount]", "450")
     page.click("text=Save changes")
     check("admin renames a team", see("Team Renamed"))
     with psycopg.connect(dbname=DB) as c:
-        check("admin fixes an ambassador code", c.execute("select ref_code from app.entries where team_name = 'Renamed'").fetchone()[0] == "FIX9")
+        check("admin fixes the amount sent", c.execute("select pay_amount, pay_to from app.entries where team_name = 'Renamed'").fetchone() == (450, "+8801711111111"))
     member = page.locator(f"[data-member={nadia}]")
     member.locator("button", has_text="Remove").click()
     member.locator("button", has_text="Press again").click()
@@ -520,12 +531,13 @@ with sync_playwright() as p:
 
     tab("Ambassadors")
     fix = page.locator("[data-code=FIX9]")
-    check("a deleted entry frees its place", "00/02" in fix.inner_text())
+    check("an unused code has all its places", "00/02" in fix.inner_text())
     fix.locator("text=Edit").click()
-    fix.locator("input.uses").fill("1")
-    fix.locator("text=Change places").click()
+    page.fill("[aria-label='Places for FIX9']", "1")
+    page.fill("[aria-label='Taka off for FIX9']", "70")
+    fix.locator("button:text-is('Save')").click()
     page.locator("[data-code=FIX9]", has_text="00/01").wait_for(timeout=5000)
-    check("admin changes the number of places", True)
+    check("admin changes the places and the discount of a code", see("৳70 off", "[data-code=FIX9]") and sql("select discount from app.ambassadors where code = 'FIX9'")[0] == 70)
     page.locator("[data-code=FIX9] >> text=Switch off").click()
     page.locator("[data-code=FIX9]", has_text="Switched off").wait_for(timeout=5000)
     page.locator("[data-code=FIX9] >> text=Switch on").click()
@@ -587,7 +599,7 @@ with sync_playwright() as p:
     check("shared link fills in the code", page.input_value("[name=refCode]") == "FIX9")
     page.select_option("[name=info_year]", "1st")
     pay("TRX00000031")
-    check("the place is shown to the participant", see("Part of this fee can come back to you"))
+    check("the discount is shown to the participant", see("Code FIX9: ৳70 off.") and sql("select pay_amount from app.entries where pay_trx = 'TRX00000031'")[0] == 130)
 
     switch("d@x.com")
     make_profile("Mitu Das", "01711000004", "2100004")
@@ -614,7 +626,7 @@ with sync_playwright() as p:
     page.select_option("[name=info_year]", "1st")
     page.fill("[name=refCode]", "asce-r")
     pay("TRX00000033")
-    check("a club code is accepted", see("Part of this fee can come back to you"))
+    check("a club code is accepted", see("Code ASCE-R: ৳50 off."))
     switch("a@x.com")
     page.wait_for_selector(".ambassador")
     card = page.inner_text(".ambassador")
@@ -626,12 +638,44 @@ with sync_playwright() as p:
     page.locator("[data-code=ASCE-R] >> text=Show list").click()
     check("the organiser sees who used it", see("Mitu Das", "[data-code=ASCE-R]"))
 
+    # Paying late: the last place goes to someone else, so the difference is asked for.
+    page.locator("[data-code=ASCE-R] >> text=Edit").click()
+    page.fill("[aria-label='Places for ASCE-R']", "2")
+    page.locator("[data-code=ASCE-R] >> button:text-is('Save')").click()
+    page.locator("[data-code=ASCE-R]", has_text="01/02").wait_for(timeout=5000)
+    switch("late@x.com")
+    make_profile("Late Payer", "01711000077", "2100077")
+    open_contest("quiz")
+    page.fill("[name=refCode]", "asce-r")
+    page.click("button:text-is('Check')")
+    check("the code can be tried first", see("You pay ৳50 instead of ৳100. 1 place left."))
+    page.click("text=Continue to payment")
+    page.wait_for_selector(".timer")
+    check("the database holds the place", sql("select code, discount from app.holds") == ("ASCE-R", 50))
+    sql("update app.holds set until = now() - interval '1 second'")
+    sql("update app.ambassadors set token_limit = 1 where code = 'ASCE-R'")
+    page.check("[name=paidTo][value='Nagad|+8801711111111']")
+    page.fill("[name=sender]", "01711000077")
+    page.fill("[name=trxId]", "LATETRX001")
+    page.click("button:text-is('Register')")
+    check("late with no place left: registered, and the difference is asked for", see("৳50 is left to pay") and sql("select owed, pay_to from app.entries where pay_trx = 'LATETRX001'") == (50, "+8801711111111"))
+    page.check("[name=paidTo][value='bKash|+8801711111111']")
+    page.fill("[name=sender]", "01711000077")
+    page.fill("[name=trxId]", "LATETRX002")
+    page.click("text=Send for checking")
+    check("and saved as a second payment", see("LATETRX002") and sql("select owed, pay2 ->> 'amount' from app.entries where pay_trx = 'LATETRX001'") == (0, "50"))
+    sql("delete from app.entries where pay_trx = 'LATETRX001'")
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+
     # A checker on a phone: search by transaction ID, confirm in place.
     tab("Settings")
     open_access()
     add_person()
     page.fill("[name=email]", "money@x.com")
     page.select_option("[name=role]", "payments")
+    page.check("[data-contest=quiz]")
     page.click("text=Give access")
     check("admin adds the checker back", see("money@x.com"))
     with psycopg.connect(dbname=DB, autocommit=True) as c:
@@ -702,11 +746,6 @@ with sync_playwright() as p:
                 check(f"{tag} {file} has no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
     # Event day receiving. The organiser gives roles and switches the QR on, a volunteer receives people.
-    def sql(q, args=None):
-        with psycopg.connect(dbname=DB, autocommit=True) as c:
-            cur = c.execute(q, args)
-            return cur.fetchone() if cur.description else None
-
     page.set_viewport_size({"width": 1200, "height": 850})
     # the entries inserted above skipped the website, which also records the leader as a member
     sql("insert into app.members select e.id, e.contest_id, e.leader, 'accepted' from app.entries e "
@@ -1083,10 +1122,10 @@ with sync_playwright() as p:
 
     # The real contests and the ambassador call: a launch day, with 18-ambassador-call.sql as the organiser runs it.
     with psycopg.connect(dbname=DB, autocommit=True) as c:
-        c.execute("truncate app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
+        c.execute("truncate app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
         c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
         c.execute("delete from app.notices")
-    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql")], check=True, capture_output=True)
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql")], check=True, capture_output=True)
     sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
     page.evaluate("localStorage.clear()")
     page.set_viewport_size({"width": 360, "height": 740})

@@ -14,15 +14,17 @@
       return { ok: !Object.keys(details.errors).length, errors: details.errors, info: details.value };
     };
 
-    api.registerSolo = function (userId, segId, payment, info) {
+    // Used by registerHeld (checkout.js), which sets what was paid.
+    api.registerSolo = function (userId, segId, payment, info, now) {
       var seg = api.segment(segId), checked = api.checkSolo(userId, segId, info);
       if (checked.errors && checked.errors.form) return checked;
-      var pay = api.checkPayment(payment, null, userId);
-      var errors = Object.assign({}, checked.errors, pay.errors);
+      var pay = api.checkPayment(payment), code = api.checkRefCode(payment && payment.refCode, userId, segId, now);
+      var errors = Object.assign({}, checked.errors, pay.errors, code.error ? { refCode: code.error } : null);
       if (Object.keys(errors).length) return C.result.fields(errors);
-      pay.value.amount = seg.fee;
+      pay.value.discount = api.discountFor(code.refCode, seg.fee);
+      pay.value.amount = seg.fee - pay.value.discount;
       var r = { id: state.nextReg++, segmentId: segId, leaderId: userId, teamName: null,
-                members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: checked.info, refCode: pay.refCode };
+                members: [{ userId: userId, status: "accepted" }], payment: pay.value, info: checked.info, refCode: code.refCode };
       api.holdToken(r);
       state.regs.push(r);
       ctx.changed();

@@ -52,26 +52,28 @@
     }
 
     // Before paying: would this be accepted? Saves nothing.
-    api.checkRegistration = function (me, segId, entry) {
+    api.checkRegistration = function (me, segId, entry, now) {
       var res = api.segment(segId).type === "team" ? checkTeam(me, segId, entry) : api.checkSolo(me, segId, entry.info);
       if (res.errors && res.errors.form) return res;
-      var errors = Object.assign({}, res.errors), code = api.checkRefCode(entry.refCode, null, me);
+      var errors = Object.assign({}, res.errors), code = api.checkRefCode(entry.refCode, me, segId, now);
       if (code.error) errors.refCode = code.error;
       return Object.keys(errors).length ? C.result.fields(errors) : C.result.ok();
     };
 
-    api.registerTeam = function (leaderId, segId, input) {
+    // Used by registerHeld (checkout.js), which sets what was paid.
+    api.registerTeam = function (leaderId, segId, input, now) {
       var seg = api.segment(segId), team = checkTeam(leaderId, segId, input);
       if (team.errors && team.errors.form) return team;
-      var pay = api.checkPayment(input.payment, null, leaderId);
-      var errors = Object.assign({}, team.errors, pay.errors);
+      var pay = api.checkPayment(input.payment), code = api.checkRefCode(input.payment && input.payment.refCode, leaderId, segId, now);
+      var errors = Object.assign({}, team.errors, pay.errors, code.error ? { refCode: code.error } : null);
       if (Object.keys(errors).length) return C.result.fields(errors);
 
-      pay.value.amount = seg.fee;
+      pay.value.discount = api.discountFor(code.refCode, seg.fee);
+      pay.value.amount = seg.fee - pay.value.discount;
       var members = [{ userId: leaderId, status: "accepted" }].concat(
         team.ids.map(function (id) { return { userId: id, status: "invited" }; }));
       var r = { id: state.nextReg++, segmentId: segId, leaderId: leaderId, teamName: team.teamName,
-                members: members, payment: pay.value, info: team.info, refCode: pay.refCode };
+                members: members, payment: pay.value, info: team.info, refCode: code.refCode };
       api.holdToken(r);
       state.regs.push(r);
       ctx.changed();

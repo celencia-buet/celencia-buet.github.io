@@ -27,7 +27,7 @@
     store.state.users.forEach(function (u) { byId[u.id] = u; });
     var payments = store.state.regs.filter(function (r) {
       var u = byId[r.leaderId], p = r.payment;
-      return has([p.trxId, r.teamName || "", r.refCode, u.name, u.id], [p.sender, u.phone]);
+      return has([p.trxId, p.second ? p.second.trxId : "", r.teamName || "", r.refCode, u.name, u.id], [p.sender, u.phone]);
     });
     var people = store.state.users.filter(function (u) {
       return has([u.id, u.name, u.email, u.university, u.studentId], [u.phone]);

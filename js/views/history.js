@@ -12,9 +12,9 @@
   var LABELS = { name: "Full name", email: "Email", phone: "Mobile number", university: "University", student_id: "Student ID", tshirt: "T-shirt size",
     team_name: "Team name", pay_method: "Paid with", pay_sender: "Number paid from", pay_trx: "Transaction ID", pay_amount: "Amount",
     ref_code: "Code", token_limit: "Places", active: "Switched on", fee: "Fee", seat_limit: "Seat limit", min_members: "Smallest team", max_members: "Largest team",
-    date_text: "Date", venue: "Venue", about: "About", rules: "Rules", fields: "Questions", pay_to: "Payment number",
+    date_text: "Date", venue: "Venue", about: "About", rules: "Rules", fields: "Questions", pay_to: "Sent to", discount: "Discount", owed: "Still to pay", pay2: "Second payment", post: "Post", contests: "Contests",
     registration_opens: "Registration opens", registration_closes: "Registration closes", answers_editable_until: "Answers can be changed until",
-    event_name: "Event name", token_per: "Money back places counted per", stations: "Stations", station_plan: "Station split", kit_qr: "QR on passes",
+    event_name: "Event name", token_per: "Places counted per", stations: "Stations", station_plan: "Station split", kit_qr: "QR on passes",
     sizes_locked: "Shirt sizes locked", stations_closed_at: "Stations closed", grams: "Weight (g)", weight: "Weight (g)", load_kg: "Load (kg)", deform_mm: "Deformation (mm)",
     station: "Station", contest: "Contest", paused_at: "Results paused", closed: "Closed stations", role: "Role",
     club: "Club", before: "Ambassador before", before_text: "Where", reach: "Students they can reach", why: "Why", page: "Page text" };
@@ -36,7 +36,7 @@
     if (v === null || v === undefined || v === "") return "empty";
     if (v === true) return "yes";
     if (v === false) return "no";
-    if (/phone|sender/.test(key)) return C.text.localPhone(v);
+    if (/phone|sender|pay_to/.test(key) && /^\+880/.test(v)) return C.text.localPhone(v);
     if (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v)) return C.when(v);
     var text = typeof v === "object" ? JSON.stringify(v) : String(v);
     return text.length > 120 ? text.slice(0, 117) + "..." : text;
@@ -78,8 +78,10 @@
             about: about(n.contest_id, null, n.pay_trx) + (invited.length ? ", invited " + invited.join(" and ") : "") });
         }
         if (!n) return add({ what: isActor(o.leader) ? "Registration cancelled" : "Entry deleted", tone: "no", about: about(o.contest_id, o.team_name, o.pay_trx) });
-        var pay = diff(o, n, ["pay_method", "pay_sender", "pay_trx", "pay_amount"]);
+        var pay = diff(o, n, ["pay_method", "pay_sender", "pay_trx", "pay_to", "pay_amount", "discount", "owed"]);
         var again = o.pay_status === "rejected" && n.pay_status === "pending" && (pay.length > 0 || isActor(n.leader));
+        var rest = !o.pay2 && n.pay2;
+        if (rest) { pay = []; add({ what: "Sent the rest of the payment", about: about(n.contest_id, n.team_name, n.pay2.trx) }); }
         if (again) add({ what: "Sent payment details again", about: about(n.contest_id, n.team_name), diff: pay });
         else if (o.pay_status !== n.pay_status) add({ about: about(n.contest_id, n.team_name, n.pay_trx),
           what: n.pay_status === "pending" ? "Payment moved back to checking" : "Payment " + STATUS[n.pay_status],
@@ -137,7 +139,7 @@
       ambassadors: function (r) {
         var a = r.new || r.old, kind = a.kind === "club" ? "club" : "ambassador";
         put({ what: !r.old ? "Added " + (kind === "club" ? "a club" : "an ambassador") + " code" : !r.new ? "Removed a code" : "Code changed",
-          about: a.code + ", " + (a.club || name(a.profile)), person: a.profile, diff: r.old && r.new ? diff(r.old, r.new, ["token_limit", "active", "club"]) : [] });
+          about: a.code + ", " + (a.club || name(a.profile)), person: a.profile, diff: r.old && r.new ? diff(r.old, r.new, ["token_limit", "discount", "active", "club"]) : [] });
       },
       applications: function (r) {
         var a = r.new || r.old, x = { about: name(a.profile), person: a.profile };
@@ -146,7 +148,7 @@
         else if (r.old.choice !== r.new.choice) Object.assign(x, a.choice === "yes" ? { what: "Marked as selected for ambassador", tone: "yes" }
           : a.choice === "no" ? { what: "Marked as not selected for ambassador", tone: "no" } : { what: "Ambassador choice cleared" });
         else Object.assign(x, { what: "Ambassador application changed", diff: diff(Object.assign({}, r.old.answers, r.old), Object.assign({}, r.new.answers, r.new),
-          ["year", "department", "facebook", "linkedin", "whatsapp", "role", "club", "before", "before_text", "reach", "why"]) });
+          ["year", "department", "facebook", "linkedin", "whatsapp", "role", "post", "club", "before", "before_text", "reach", "why"]) });
         put(x);
       },
       call_setup: function (r) {
@@ -156,6 +158,11 @@
       submissions: function (r) {
         var s = r.new || r.old;
         put({ what: !r.old ? "Added a file form" : !r.new ? "Removed a file form" : "File form changed", about: contestName(s.contest_id), diff: r.old && r.new ? diff(r.old, r.new) : [] });
+      },
+      pay_numbers: function (r) {
+        var n = r.new || r.old;
+        put({ what: !r.old ? "Added a payment number" : !r.new ? "Removed a payment number" : n.shown ? "Payment number shown again" : "Payment number hidden", tone: r.new ? "" : "no",
+          about: contestName(n.contest_id) + ", " + n.method + " " + C.text.localPhone(n.number) });
       },
       kits: function (r) {
         var k = r.new || r.old, at = k.station ? "Station " + k.station : "Help desk";

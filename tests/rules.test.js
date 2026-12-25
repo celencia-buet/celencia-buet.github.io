@@ -62,7 +62,7 @@ test("rejected payment leaves the count and can be resubmitted", () => {
   const r = s.registerSolo(a, "solo", pay("TRX000001"), { year: "1st" }).reg;
   s.setPaymentStatus(r.id, "rejected");
   assert.strictEqual(s.stats().expected, 0);
-  assert.ok(s.resubmitPayment(a, r.id, pay("TRX000009")).ok);
+  assert.ok(s.resubmitPayment(a, r.id, sent("TRX000009")).ok);
   assert.strictEqual(s.stats().expected, 1);
 });
 
@@ -147,7 +147,7 @@ test("organiser edits keep the duplicate rules", () => {
   s.setPaymentStatus(r.id, "verified");
   const same = { info: {}, payment: pay("TRX000001") };
   assert.ok(s.adminUpdateEntry(r.id, same).errors.trxId);
-  assert.ok(s.adminUpdateEntry(r.id, { info: {}, payment: pay("TRX000003") }).ok);
+  assert.ok(s.adminUpdateEntry(r.id, { info: {}, payment: { ...pay("TRX000003"), amount: 100, owed: 0 } }).ok);
   assert.strictEqual(r.payment.status, "verified");
   assert.strictEqual(r.payment.amount, 100);
 });
@@ -197,11 +197,11 @@ test("an ambassador code is optional, cleaned, kept on resubmit and listed", () 
   assert.ok(s.registerSolo(ids[1], "solo", pay("TRX000002"), { year: "1st" }).ok);
   const entry = s.state.regs[0];
   s.setPaymentStatus(entry.id, "rejected");
-  assert.ok(s.resubmitPayment(ids[0], entry.id, pay("TRX000003")).ok);
-  const rows = s.moneyBackRows();
+  assert.ok(s.resubmitPayment(ids[0], entry.id, sent("TRX000003")).ok);
+  const rows = s.codeRows();
   assert.strictEqual(rows.length, 2);
-  assert.deepStrictEqual([rows[1][0], rows[1][8], rows[1][13], rows[1][14]],
-    ["AMB07", ids[0], "Being checked", "After the payment is confirmed"]);
+  assert.deepStrictEqual([rows[1][0], rows[1][8], rows[1][12], rows[1][13]],
+    ["AMB07", ids[0], "Being checked", "Used the code"]);
 });
 
 test("the file form link is only for the confirmed registrant, until it closes", () => {
@@ -255,26 +255,82 @@ test("a code has limited places, freed by a rejected payment", () => {
   assert.ok(solo(s, ids[1], "TRX000001", "duet50").ok);
   assert.match(solo(s, ids[2], "TRX000002", "DUET50").errors.refCode, /taken/);
   assert.ok(!s.joined(ids[2], "solo"));
-  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "DUET50", kind: "amb", club: "", limit: 1, active: true, used: 1 });
+  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "DUET50", kind: "amb", club: "", limit: 1, active: true, used: 1, discount: 50 });
   const first = s.state.regs[0];
   s.setPaymentStatus(first.id, "rejected");
   assert.strictEqual(s.ambassadorFor(ids[0]).used, 0);
   assert.ok(solo(s, ids[2], "TRX000002", "DUET50").ok);
   s.setPaymentStatus(first.id, "pending");
   assert.strictEqual(first.hasToken, false, "the place has gone to someone else");
+  assert.deepStrictEqual([first.payment.owed, first.payment.discount, first.refCode], [50, 0, ""], "so the discount is owed");
   assert.strictEqual(s.ambassadorFor(ids[0]).used, 1);
 });
 
-test("places can be counted per registration or per person", () => {
-  for (const [tokenPer, used] of [["entry", 2], ["person", 1]]) {
-    const config = copy(); config.tokenPer = tokenPer;
-    const { s, ids } = setup(3, config);
-    s.addAmbassador(ids[0], 5, "DUET50");
-    assert.ok(solo(s, ids[1], "TRX000001", "DUET50").ok);
-    assert.ok(s.registerTeam(ids[1], "team", { teamName: "Alpha", memberIds: [ids[2]], info: {},
-      payment: code("TRX000002", "DUET50") }).ok);
-    assert.strictEqual(s.ambassadorFor(ids[0]).used, used, tokenPer);
-  }
+test("each person can use one code, in every contest together", () => {
+  const { s, ids } = setup(4);
+  s.addAmbassador(ids[0], 5, "DUET50"); s.addAmbassador(ids[3], 5, "OTHER");
+  assert.ok(solo(s, ids[1], "TRX000001", "DUET50").ok);
+  const team = (c) => s.registerTeam(ids[1], "team", { teamName: "Alpha", memberIds: [ids[2]], info: {}, payment: code("TRX000002", c) });
+  assert.match(team("DUET50").errors.refCode, /already used a code/);
+  assert.match(team("OTHER").errors.refCode, /already used a code/);
+  assert.ok(team("").ok);
+  assert.strictEqual(s.ambassadorFor(ids[0]).used, 1);
+});
+
+const sent = (trxId, to) => ({ paidTo: to || "bKash|+8801XXXXXXX11", sender: "01755000001", trxId });
+const answers = (refCode) => ({ memberIds: [], info: { year: "1st" }, refCode });
+test("holding a place while paying: in time, late, and late with the place gone", () => {
+  const { s, ids } = setup(6), at = (min) => new Date(Date.parse("2027-01-10T10:00:00+06:00") + min * 60000);
+  s.addAmbassador(ids[0], 1, "ONE");
+  assert.match(s.registerHeld(ids[1], "solo", answers(""), sent("TRX000001"), at(0)).errors.form, /Go back to the details/);
+  const hold = s.holdRegistration(ids[1], "solo", answers("one"), at(0)).hold;
+  assert.deepStrictEqual([hold.fee, hold.discount, hold.until, hold.numbers.length], [200, 50, at(10).getTime(), 2]);
+  assert.strictEqual(s.holdRegistration(ids[1], "solo", answers("one"), at(4)).hold.until, at(10).getTime(), "coming back does not add time");
+  assert.match(s.holdRegistration(ids[2], "solo", answers("ONE"), at(5)).errors.refCode, /All places/);
+  assert.match(s.checkCode(ids[2], "solo", "one", at(5)).errors.refCode, /All places/);
+  assert.ok(s.registerHeld(ids[1], "solo", answers("one"), { sender: "01755000001", trxId: "TRX000001" }, at(6)).errors.paidTo);
+  assert.strictEqual(s.checkCode(ids[2], "solo", "one", at(11)).left, 1, "free again when the time ends");
+  assert.ok(s.holdRegistration(ids[2], "solo", answers("ONE"), at(11)).ok);
+  const lost = s.registerHeld(ids[1], "solo", answers("one"), sent("TRX000001"), at(12));
+  assert.deepStrictEqual([lost.owed, lost.reg.payment.amount, lost.reg.payment.discount, lost.reg.refCode], [50, 150, 0, ""]);
+  assert.strictEqual(s.setPaymentStatus(lost.reg.id, "verified").ok, false, "not confirmed before the rest is paid");
+  assert.ok(s.payRest(ids[1], lost.reg.id, sent("TRX000001")).errors.trxId, "the rest needs its own transaction");
+  assert.ok(s.payRest(ids[1], lost.reg.id, sent("TRX000002", "Nagad|+8801XXXXXXX12")).ok);
+  assert.strictEqual(s.payRest(ids[1], lost.reg.id, sent("TRX000003")).ok, false);
+  assert.ok(solo(s, ids[3], "TRX000002", "").errors.trxId, "nobody else can use that transaction");
+  assert.deepStrictEqual([lost.reg.payment.owed, lost.reg.payment.second.amount, s.sent(lost.reg)], [0, 50, 200]);
+  const late = s.registerHeld(ids[2], "solo", answers("ONE"), sent("TRX000004"), at(40));
+  assert.deepStrictEqual([late.owed, late.reg.payment.discount], [0, 50], "late, but the place was still free");
+  s.setPaymentStatus(lost.reg.id, "rejected");
+  assert.ok(s.resubmitPayment(ids[1], lost.reg.id, sent("TRX000005")).ok);
+  assert.deepStrictEqual([lost.reg.payment.owed, lost.reg.payment.second], [50, undefined], "both payments are sent again");
+});
+test("the discount: a usual amount, a code's own, and never the whole fee", () => {
+  const { s, ids } = setup(2);
+  s.addAmbassador(ids[0], 5, "DUET50");
+  assert.strictEqual(s.discountFor("DUET50", 200), 50);
+  assert.ok(s.setDiscount("100").ok && !s.setDiscount("").ok && !s.setDiscount("-1").ok);
+  assert.strictEqual(s.discountFor("DUET50", 200), 100);
+  assert.ok(s.updateAmbassador("DUET50", 5, true, "0").ok);
+  assert.strictEqual(s.discountFor("DUET50", 200), 0);
+  assert.ok(s.updateAmbassador("DUET50", 5, true, "5000").ok);
+  assert.strictEqual(s.discountFor("DUET50", 200), 190);
+  assert.ok(s.updateAmbassador("DUET50", 5, true, "").ok);
+  assert.strictEqual(s.discountFor("DUET50", 200), 100);
+});
+test("payment numbers belong to a contest, and an open one keeps at least one", () => {
+  const { s, ids } = setup(1);
+  assert.ok(s.setNumber("solo", "bKash", "123").errors.number);
+  assert.ok(s.setNumber("solo", "bKash", "01712-345678").ok);
+  assert.deepStrictEqual([s.shownNumbers("solo").length, s.shownNumbers("team").length], [3, 2]);
+  assert.ok(solo(s, ids[0], "TRX000001", "").ok);
+  s.state.regs[0].payment.to = "+8801712345678";
+  assert.match(s.removeNumber("solo", "bKash", "+8801712345678").errors.form, /Hide it/);
+  s.numbers("solo").slice().forEach((n) => s.setNumber("solo", n.method, n.number, false));
+  assert.strictEqual(s.shownNumbers("solo").length, 1);
+  assert.ok(s.setContestOpen("solo", false).ok);
+  s.numbers("solo").slice().forEach((n) => s.setNumber("solo", n.method, n.number, false));
+  assert.match(s.setContestOpen("solo", true).errors.form, /payment number/);
 });
 
 test("switching off, removing and deleting an ambassador", () => {
@@ -290,16 +346,16 @@ test("switching off, removing and deleting an ambassador", () => {
   assert.strictEqual(s.removeAmbassador(made).ok, false);
 });
 
-test("the ambassador's own registration is on the money back list without using a place", () => {
+test("the ambassador's own registration is on the code list without using a place", () => {
   const { s, ids } = setup(2);
   s.addAmbassador(ids[0], 5, "DUET50");
   assert.ok(solo(s, ids[0], "TRX000001", "").ok);
   s.setPaymentStatus(s.state.regs[0].id, "verified");
-  assert.strictEqual(s.moneyBackRows()[1][14], "Yes, own fee");
+  assert.strictEqual(s.codeRows()[1][13], "Ambassador's own registration");
   assert.strictEqual(s.ambassadorFor(ids[0]).used, 0);
 });
 
-test("a club code may have no limit, and its president gets nothing back on their own", () => {
+test("a club code may have no limit, and its president's own registration is not listed", () => {
   const { s, ids } = setup(5);
   assert.ok(s.addAmbassador(ids[0], "", "ASCE-R", "club", " ").errors.club);
   assert.ok(s.addAmbassador(ids[0], "", "", "amb").errors.uses, "an ambassador needs a number of places");
@@ -308,11 +364,11 @@ test("a club code may have no limit, and its president gets nothing back on thei
   assert.ok(solo(s, ids[0], "TRX000001", "ASCE-R").errors.refCode, "own code");
   assert.ok(solo(s, ids[0], "TRX000001", "").ok);
   [2, 3, 4].forEach((i) => assert.ok(solo(s, ids[i], "TRX00000" + i, "ASCE-R").ok));
-  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "ASCE-R", kind: "club", club: "ASCE, RUET", limit: null, active: true, used: 3 });
-  const lines = s.moneyBackLines("ASCE-R");
+  assert.deepStrictEqual(s.ambassadorFor(ids[0]), { code: "ASCE-R", kind: "club", club: "ASCE, RUET", limit: null, active: true, used: 3, discount: 50 });
+  const lines = s.codeLines("ASCE-R");
   assert.strictEqual(lines.length, 3, "the president's own registration is not listed");
-  assert.strictEqual(s.moneyBackRows("DUET50").length, 1, "one code only");
-  assert.strictEqual(s.moneyBackRows()[1][1], "Club");
+  assert.strictEqual(s.codeRows("DUET50").length, 1, "one code only");
+  assert.strictEqual(s.codeRows()[1][1], "Club");
   assert.ok(s.updateAmbassador("ASCE-R", "3", true).ok);
   assert.match(solo(s, ids[1], "TRX000009", "ASCE-R").errors.refCode, /taken/);
   assert.ok(s.updateAmbassador("ASCE-R", "", true).ok);
@@ -442,7 +498,7 @@ test("the ambassador call: open between its dates, one application each, results
 test("the ambassador questions: what is missing is named, and links are only real ones", () => {
   const { s, ids: [a] } = setup(1), open = new Date("2027-01-03T10:00:00+06:00");
   const good = { year: "4th", department: "Other", department_other: " Mechanical  Engineering ", facebook: "www.facebook.com/a.b", linkedin: "linkedin.com/in/a",
-    whatsapp: "01812-345678", role: "Executive", club: "ASCE", before: "Yes", before_text: "Robo Fest", reach: "50 to 150", why: "I know every batch well" };
+    whatsapp: "01812-345678", role: "Executive", post: "Treasurer", club: "ASCE", before: "Yes", before_text: "Robo Fest", reach: "50 to 150", why: "I know every batch well" };
   assert.deepEqual(Object.keys(C.callProblems({})).sort(), ["before", "department", "facebook", "reach", "role", "whatsapp", "why", "year"]);
   assert.deepEqual(Object.keys(C.callProblems(good)), []);
   const wrong = (d) => Object.keys(C.callProblems(Object.assign({}, good, d)));
@@ -452,6 +508,8 @@ test("the ambassador questions: what is missing is named, and links are only rea
   assert.deepEqual(wrong({ linkedin: "example.com/in/x" }), ["linkedin"]);
   assert.deepEqual(wrong({ department_other: "" }), ["department_other"]);
   assert.deepEqual(wrong({ club: "", before_text: "" }), ["club", "before_text"]);
+  assert.deepEqual(wrong({ post: "" }), ["post"]);
+  assert.deepEqual(wrong({ post: "", role: "Member" }), []);
   assert.deepEqual(wrong({ club: "", before_text: "", role: "None", before: "No" }), []);
   assert.ok(s.applyAmbassador(a, good, open).ok);
   const x = s.myCall(a, open).answers;

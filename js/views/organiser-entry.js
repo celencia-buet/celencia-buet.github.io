@@ -14,19 +14,25 @@
     return h("section", { class: "sheet" },
       h("div", { class: "row" }, h("h2", null, seg.name), C.ui.badge(p.status)),
       r.teamName ? h("h3", null, "Team " + r.teamName) : null,
-      h("p", null, "Paid ৳" + p.amount + (p.amount === seg.fee ? "." : ". The fee for this contest is ৳" + seg.fee + ".")));
+      h("p", null, "Sent " + C.ui.money(p.amount) + (p.discount ? ", with " + C.ui.money(p.discount) + " off" : "") + (r.refCode ? " (code " + r.refCode + ")" : "") + ". The fee for this contest is " + C.ui.money(seg.fee) + "."),
+      p.second ? h("p", null, "Then " + C.ui.money(p.second.amount) + ", transaction " + p.second.trxId + ", from " + C.text.localPhone(p.second.sender) + " to " + C.views.sentTo(p.second) + ".") : null,
+      p.owed ? h("p", { class: "joined-note" }, C.ui.money(p.owed) + " is still to come. The person sees this on their contest page.") : null);
   }
 
   function details(app, r, seg) {
     var h = C.ui.h, field = C.ui.field, p = r.payment;
+    var list = app.store.numbers(seg.id);
+    if (p.to && !list.some(function (n) { return n.method === p.method && n.number === p.to; })) list = list.concat({ method: p.method, number: p.to });
+    var numbers = list.map(function (n) { return { value: n.method + "|" + n.number, label: n.method + " " + C.text.localPhone(n.number) }; });
     return h("section", { class: "sheet" }, h("h3", null, "Entry details"),
       app.form([
         seg.type === "team" ? field("teamName", "Team name", { value: r.teamName }) : null,
         C.views.infoFields(seg, r.info),
-        field("method", "Paid with", { value: p.method }, ["bKash", "Nagad"]),
+        p.to ? field("paidTo", "Sent to", { value: p.method + "|" + p.to }, numbers) : field("method", "Paid with", { value: p.method }, ["bKash", "Nagad"]),
         field("sender", "Number paid from", { type: "tel", value: C.text.localPhone(p.sender) }),
         field("trxId", "Transaction ID", { value: p.trxId, autocomplete: "off" }),
-        field("refCode", "Ambassador or club code (optional)", { value: r.refCode, autocomplete: "off" })
+        field("amount", "Amount sent", { type: "number", min: 0, value: p.amount }),
+        field("owed", "Still to pay (0 accepts what was sent)", { type: "number", min: 0, value: p.owed || 0 })
       ], "Save changes", function (d) {
         return app.store.adminUpdateEntry(r.id, { teamName: d.teamName, info: C.views.infoValues(seg, d), payment: d });
       }, "Entry saved"));

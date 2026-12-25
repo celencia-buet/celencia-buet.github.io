@@ -12,7 +12,7 @@
     var s = info.settings;
     config.eventName = s.event_name;
     config.idPrefix = s.id_prefix;
-    config.payTo = s.pay_to;
+    config.payNumbers = [];           // demo only: the real ones come when someone pays
     config.registrationWindow = "";   // demo only: the real dates are below
     config.editAnswersUntil = dhakaDate(s.answers_editable_until);
     config.opens = s.registration_opens && new Date(s.registration_opens);
@@ -22,7 +22,6 @@
     config.notices = (info.notices || []).map(function (n) {
       return { id: n.id, heading: n.heading || n.text || "", body: n.body || "", important: !!n.important, madeAt: n.made_at };
     });
-    config.tokenPer = s.token_per || "entry";
     config.call = info.call ? { opens: info.call.opens, closes: info.call.closes, published: !!info.call.published, page: info.call.page || {} } : null;
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
@@ -35,6 +34,8 @@
     return { id: p.id, email: p.email, name: p.name, phone: p.phone, university: p.university,
              studentId: p.student_id, tshirt: p.tshirt };
   }
+
+  function second(p) { return p ? { method: p.method, sender: p.sender, trxId: p.trx, to: p.to, amount: p.amount } : null; }
 
   // What a participant may see: their profile, their entries and their teammates' IDs.
   function fromMyPage(state, d) {
@@ -50,7 +51,8 @@
                hasToken: !!e.has_token,
                submit: e.submit_url ? { url: e.submit_url, closes: e.submit_until } : null,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
-               payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount } };
+               payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount, to: p.to || "",
+                 discount: p.discount || 0, owed: p.owed || 0, second: second(p.second), numbers: p.numbers || [] } };
     });
     state.users = Object.keys(users).map(function (k) { return users[k]; });
     state.myAmbassador = d.ambassador || null;
@@ -64,8 +66,8 @@
       return { id: e.id, segmentId: e.contest_id, leaderId: e.leader, teamName: e.team_name, info: e.info, refCode: e.ref_code || "",
                hasToken: !!e.has_token,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
-               payment: { status: e.pay_status, method: e.pay_method, sender: e.pay_sender, trxId: e.pay_trx,
-                          amount: e.pay_amount } };
+               payment: { status: e.pay_status, method: e.pay_method, sender: e.pay_sender, trxId: e.pay_trx, amount: e.pay_amount,
+                          to: e.pay_to || "", discount: e.discount || 0, owed: e.owed || 0, second: second(e.pay2) } };
     });
   }
 
@@ -157,7 +159,13 @@
         var errors = call("admin_new_errors").catch(function () { return 0; });   // missing before 17-history-errors.sql
         var applied = call("admin_applications").catch(function () { return null; });   // missing before 18-ambassador-call.sql
         var forms = call("admin_forms").catch(function () { return null; });
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms]).then(function (r) {
+        var numbers = call("admin_numbers").catch(function () { return null; });   // missing before 20-payments.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms, numbers]).then(function (r) {
+          state.noNumbers = !r[10];
+          state.discount = r[10] ? r[10].discount : 0;
+          state.numbers = {};
+          config.segments.forEach(function (x) { state.numbers[x.id] = []; });
+          (r[10] ? r[10].numbers : []).forEach(function (n) { (state.numbers[n.contest] = state.numbers[n.contest] || []).push({ method: n.method, number: n.number, shown: n.shown }); });
           state.callAdmin = r[8] && { opens: r[8].setup.opens_at, closes: r[8].setup.closes_at, published: r[8].setup.published_at,
             formUrl: r[8].setup.form_url || "", list: r[8].list };
           state.forms = r[9];
@@ -202,10 +210,10 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (19-ambassador-questions.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (20-payments.sql) in Supabase first.");
       return failure(error);
     }
-    function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
+    function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
 
     store.createProfile = function (d) {
       return change("create_profile", { name: d.name, phone: d.phone, university: d.university,
@@ -214,26 +222,22 @@
     store.updateProfile = function (id, d) {
       return change("update_profile", { name: d.name, phone: d.phone, tshirt: d.tshirt });
     };
-    // The "with code" functions are used only when there is a code to save.
-    function register(args, payment) {
-      var code = C.text.refCode(payment.refCode);
-      Object.assign(args, paymentArgs(payment));
-      return code ? change("register_with_code", Object.assign(args, { ref_code: code })) : change("register", args);
+    // Registering, in two steps (20-payments.sql). The clock on the phone may be wrong, so the database sends the seconds left.
+    function entryArgs(seg, d) {
+      return { contest: seg, team_name: d.teamName || null, member_ids: d.memberIds.filter(Boolean), info: d.info };
     }
-    // Asks the database to check everything but the payment. Before 16-registration-checks.sql is run there is
-    // nothing to ask, so go on: registering checks it all again anyway.
-    store.checkRegistration = function (me, seg, d) {
-      return call("check_registration", { contest: seg, team_name: d.teamName || null, member_ids: d.memberIds.filter(Boolean),
-        info: d.info, ref_code: d.refCode || "" }).then(function () { return C.result.ok(); }, function (e) {
-        return e.code === "PGRST202" || e.code === "42883" ? C.result.ok() : failure(e);
-      });
+    store.checkCode = function (me, seg, code) {
+      return call("check_code", { contest: seg, ref_code: code }).then(function (d) { return C.result.ok(d); }, missing);
     };
-    store.registerSolo = function (me, seg, payment, info) {
-      return register({ contest: seg, team_name: null, member_ids: [], info: info }, payment);
+    store.holdRegistration = function (me, seg, d) {
+      return call("hold_registration", Object.assign(entryArgs(seg, d), { ref_code: d.refCode || "" })).then(function (x) {
+        return C.result.ok({ hold: { until: Date.now() + x.seconds * 1000, fee: x.fee, discount: x.discount, code: x.code, numbers: x.numbers } });
+      }, missing);
     };
-    store.registerTeam = function (me, seg, d) {
-      return register({ contest: seg, team_name: d.teamName, member_ids: d.memberIds.filter(Boolean), info: d.info }, d.payment);
+    store.registerHeld = function (me, seg, d, payment) {
+      return change("register_held", Object.assign(entryArgs(seg, d), paymentArgs(payment)), function (x) { return { owed: x.owed }; });
     };
+    store.payRest = function (me, entry, d) { return change("pay_rest", Object.assign({ entry: entry }, paymentArgs(d))); };
     store.invite = function (me, entry, id) { return change("invite", { entry: entry, member_id: id }); };
     store.withdrawInvite = function (me, entry, id) { return change("withdraw_invite", { entry: entry, member_id: id }); };
     store.respondInvite = function (me, entry, accept) { return change("respond_invite", { entry: entry, accept: accept }); };
@@ -262,6 +266,10 @@
         return store.load(view).then(function () { return res; }, function () { return res; });
       });
     };
+    // null while 20-payments.sql has not been run.
+    store.setNumber = function (seg, method, number, shown) { return change("admin_set_number", { contest: seg, method: method || null, number: number, is_shown: shown !== false }); };
+    store.removeNumber = function (seg, method, number) { return change("admin_remove_number", { contest: seg, method: method, number: number }); };
+    store.setDiscount = function (amount) { return change("admin_set_discount", { amount: String(amount).trim() === "" ? null : Number(amount) }); };
     store.setContestOpen = function (id, open) {
       return change("admin_set_contest_open", { contest: id, is_open: open }, function () {
         config.segments.forEach(function (s) { if (s.id === id) s.open = open; });
@@ -281,7 +289,9 @@
       return change("admin_add_notice", { heading: heading, body: body || "", important: !!important });
     };
     store.removeNotice = function (id) { return change("admin_remove_notice", { notice: id }); };
-    store.addStaff = function (email, role) { return change("add_staff", { email: email, role: role }); };
+    store.addStaff = function (email, role, contests) {
+      return change("add_staff", Object.assign({ email: email, role: role }, role === "payments" ? { contests: contests || [] } : {}));
+    };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };
 
     // The truss contest (15-truss.sql). Reads return a Promise of the data, changes one of {ok, errors}.
@@ -365,11 +375,12 @@
         holder_kind: "club", club_name: club });
       return change("admin_add_ambassador", args, function (made) { return { code: made }; });
     };
-    store.updateAmbassador = function (code, uses, active) {
+    store.updateAmbassador = function (code, uses, active, amount) {
       var a = (state.ambassadorList || []).find(function (x) { return x.code === code; });
       var none = uses === null || String(uses).trim() === "";
       if (none && !(a && a.kind === "club")) return C.result.message("Enter a number of places.");
-      return change("admin_update_ambassador", { amb: code, uses: none ? null : Number(uses), is_active: active });
+      return change("admin_update_ambassador", { amb: code, uses: none ? null : Number(uses), is_active: active,
+        amount: amount === null || amount === undefined || String(amount).trim() === "" ? null : Number(amount) });
     };
     store.removeAmbassador = function (code) { return change("admin_remove_ambassador", { amb: code }); };
 
@@ -407,11 +418,8 @@
     };
     store.adminDeleteProfile = function (id) { return change("admin_delete_profile", { id: id }); };
     store.adminUpdateEntry = function (entry, d) {
-      var args = Object.assign({ entry: entry, team_name: d.teamName || null, info: d.info }, paymentArgs(d.payment));
-      var reg = state.regs.find(function (r) { return r.id === entry; });
-      var code = C.text.refCode(d.payment.refCode);
-      if (code === ((reg && reg.refCode) || "")) return change("admin_update_entry", args);
-      return change("admin_update_entry_with_code", Object.assign(args, { ref_code: code }));
+      return change("admin_fix_entry", Object.assign({ entry: entry, team_name: d.teamName || null, info: d.info }, paymentArgs(d.payment),
+        { amount: Number(d.payment.amount), still_owed: Number(d.payment.owed) }));
     };
     store.adminAddMember = function (entry, id) { return change("admin_add_member", { entry: entry, member_id: id }); };
     store.adminRemoveMember = function (entry, id) { return change("admin_remove_member", { entry: entry, member_id: id }); };

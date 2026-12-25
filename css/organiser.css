@@ -94,6 +94,7 @@ button.todo.first { background: #e6e1f7; }
 .pay-trx { flex: 1 1 160px; }
 .pay-trx strong { letter-spacing: .03em; font-size: 17px; }
 .pay-amount { flex: 0 0 76px; font: 800 20px/1.2 var(--display); }
+.pay-second { font-size: 14px; margin-top: 6px; }
 .pay-who { flex: 1 1 200px; }
 .pay-row .hint, .code-line .hint { margin: 0; }
 .idchip { display: inline-block; white-space: nowrap; font-weight: 700; font-size: 13px; letter-spacing: .03em; color: var(--cobalt);
@@ -136,6 +137,9 @@ select#people-uni { width: auto; max-width: 100%; }
 .code-used meter { display: block; width: 100%; height: 12px; }
 .code-who .hint, .code-used .hint { margin: 0; }
 .code-edit { margin-top: 10px; }
+.code-edit .row { align-items: flex-end; }
+.code-edit label { margin: 0; font-size: 14px; }
+.code-edit label input { display: block; margin-top: 4px; }
 .code-lines { background: var(--paper); border-radius: 10px; padding: 4px 16px 12px; margin-top: 10px; }
 .code-lines > button { margin-top: 10px; }
 .code-line > div:first-child { flex: 1 1 200px; }

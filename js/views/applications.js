@@ -71,7 +71,7 @@
       return /^https:\/\//.test(href || "") ? h("a", { class: "button quiet small", href: href, target: "_blank", rel: "noopener" }, label) : null;
     };
     var tags = [(x.department ? x.department + ", " : "") + a.year + (a.year === "Masters" ? "" : " year"),
-      x.role && (x.role === "None" ? "No club role" : x.role + ", " + x.club), x.reach && "Reaches " + x.reach.toLowerCase()].filter(Boolean);
+      x.role && (x.role === "None" ? "No club role" : x.role + (x.post ? " (" + x.post + ")" : "") + ", " + x.club), x.reach && "Reaches " + x.reach.toLowerCase()].filter(Boolean);
     var choose = function (choice) {
       C.then(app.store.chooseApplicant(a.id, a.choice === choice ? null : choice), function (res) {
         if (!res.ok) return C.ui.toast(Object.values(res.errors)[0]);
@@ -118,11 +118,11 @@
       list.replaceChildren(h("div", { class: "sheet-head" }, h("h2", null, "People"),
         d.list.length ? C.ui.button("Download list", function () {
           C.views.downloadCsv(app, "celencia-ambassador-applications.csv", function () {
-            return store.toCsv([["CEL ID", "Name", "University", "Department", "Year", "Phone", "WhatsApp", "Email", "Facebook", "LinkedIn", "Club role", "Club",
+            return store.toCsv([["CEL ID", "Name", "University", "Department", "Year", "Phone", "WhatsApp", "Email", "Facebook", "LinkedIn", "Club role", "Post", "Club",
               "Ambassador before", "Where", "Can reach", "Why", "Choice"]].concat(d.list.map(function (a) {
               var x = a.answers || {};
               return [a.id, a.name, a.university, x.department || "", a.year, C.text.localPhone(a.phone), C.text.localPhone(x.whatsapp || a.phone), a.email,
-                x.facebook || "", x.linkedin || "", x.role || "", x.club || "", x.before || "", x.before_text || "", x.reach || "", a.why, a.choice === "yes" ? "Selected" : a.choice === "no" ? "Not selected" : ""];
+                x.facebook || "", x.linkedin || "", x.role || "", x.post || "", x.club || "", x.before || "", x.before_text || "", x.reach || "", a.why, a.choice === "yes" ? "Selected" : a.choice === "no" ? "Not selected" : ""];
             })));
           });
         }, "quiet small") : null),

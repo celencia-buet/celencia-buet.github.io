@@ -19,6 +19,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    shot = lambda name: os.environ.get("SHOTS") and page.screenshot(path=f"/tmp/shot-{name}.png", full_page=True)
     page.goto(URL)
 
     # The home page, before anyone signs in: banner, dates, sponsors, questions. No sign-in box and no contest list here.
@@ -86,7 +87,7 @@ with sync_playwright() as p:
         page.wait_for_selector("#contests-box")
 
     def next_step():
-        page.click("text=Check and continue to pay")
+        page.click("text=Continue to payment")
         page.wait_for_selector("[name=trxId]")
 
     def open_contest(contest):
@@ -165,14 +166,15 @@ with sync_playwright() as p:
     page.fill("[name=teamName]", "Demo Team")
     page.fill("[name=member1]", "CEL-0005")
     next_step()
-    page.check("[name=method][value=Nagad]")
+    page.check("[name=paidTo][value='Nagad|+8801XXXXXXX12']")
+    check("the clock runs and every number can be copied", re.match(r"(10:00|9:\d\d)$", page.inner_text(".timer .clock")) and page.locator(".numrow button").count() == 2)
     page.fill("[name=sender]", "01800000000")
     page.fill("[name=trxId]", "NEWTRX0001")
     page.reload()   # as when the phone drops the page while the bKash app is open; the demo also signs out
     page.click("#tab-participant")
     sign_in("new@example.com") if page.locator("[name=email]").count() else None
     open_contest("team")
-    check("what was typed survives leaving the page", page.input_value("[name=trxId]") == "NEWTRX0001" and page.is_checked("[name=method][value=Nagad]"))
+    check("what was typed survives leaving the page", page.input_value("[name=trxId]") == "NEWTRX0001" and page.is_checked("[name=paidTo][value='Nagad|+8801XXXXXXX12']"))
     page.click("text=Back to details")
     check("and so do the details", page.input_value("[name=teamName]") == "Demo Team" and page.input_value("[name=member1]") == "CEL-0005")
     next_step()
@@ -395,6 +397,106 @@ with sync_playwright() as p:
     text = Path(download.value.path()).read_text(encoding="utf-8-sig")
     check("one code's list has only its lines", '"CLUB-DEMO"' in text and '"DEMO50"' not in text)
 
+    # The discount: one amount for every code, or a code's own
+    page.fill("[name=amount]", "80")
+    page.click("text=Save discount")
+    page.wait_for_function("() => document.querySelector('#toast').textContent === 'Discount saved'")
+    check("the usual discount shows on every code", "৳80 off" in page.locator("[data-code=DEMO50]").inner_text())
+    page.locator("[data-code=DEMO50] >> text=Edit").click()
+    page.fill("[aria-label='Taka off for DEMO50']", "120")
+    page.fill("[aria-label='Places for DEMO50']", "2")
+    page.locator("[data-code=DEMO50] >> text=Save").click()
+    check("a code can have its own amount and places", "৳120 off" in page.locator("[data-code=DEMO50]").inner_text() and "01/02" in page.locator("[data-code=DEMO50]").inner_text())
+    shot("codes")
+
+    # Payment numbers of a contest
+    tab("Contests")
+    page.click(".crow[data-card=cad]")
+    page.click(".chip:has-text('Payment numbers')")
+    page.select_option("[name=method]", "Nagad")
+    page.fill("[name=number]", "01712345678")
+    page.click("text=Add number")
+    check("a number is added to one contest", page.locator("[data-number='Nagad|+8801712345678']").count() == 1)
+    for n in range(2): page.locator(".setrow button:text-is('Hide')").first.click()
+    page.locator(".setrow button:text-is('Hide')").first.click()
+    check("the last shown number of an open contest stays", page.locator(".setrow button:text-is('Hide')").count() == 1 and "at least one number" in page.inner_text("#toast"))
+    check("no sideways scroll on the numbers", no_sideways_scroll())
+    shot("numbers")
+
+    # Paying with a code: in time, too late, and too late with the last place gone
+    def me():   # on a phone the ID button is away while in the organiser panel
+        if not page.is_visible("#tab-participant"): page.click("text=View the site")
+        page.click("#tab-participant")
+    def as_new(email, phone, sid):
+        me()
+        page.wait_for_selector(".pass, [name=email]")
+        if page.locator(".pass").count():
+            page.click("text=Sign out")
+            me()
+            page.wait_for_selector("[name=email]")
+        page.fill("[name=email]", email)
+        page.click("text=Continue")
+        page.fill("[name=name]", "Payer " + sid); page.fill("[name=phone]", phone); page.fill("[name=university]", "BUET"); page.fill("[name=studentId]", sid)
+        page.select_option("[name=tshirt]", "L"); page.click("text=Get my Celencia ID"); page.wait_for_selector(".pass")
+    def expire():
+        page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('celenica2-demo')); s.holds.forEach(h => h.until = Date.now() - 1000); localStorage.setItem('celenica2-demo', JSON.stringify(s));
+          Object.keys(localStorage).filter(k => k.startsWith('celencia-draft-')).forEach(k => { const d = JSON.parse(localStorage[k]); if (d.hold) { d.hold.until = Date.now() - 1000; localStorage[k] = JSON.stringify(d); } }); }""")
+        page.reload()
+    page.set_viewport_size({"width": 390, "height": 800})
+    as_new("late1@example.com", "01866000001", "LATE1")
+    open_contest("solo")
+    page.select_option("[name=info_year]", "1st")
+    page.fill("[name=refCode]", "nope")
+    page.click("button:text-is('Check')")
+    check("a wrong code is said at once", "does not exist" in page.inner_text(".signup"))
+    page.fill("[name=refCode]", "demo50")
+    page.click("button:text-is('Check')")
+    check("a good code says what you will pay", "You pay ৳80 instead of ৳200" in page.inner_text(".signup") and "1 place left" in page.inner_text(".signup"))
+    page.click("text=Continue to payment")
+    page.wait_for_selector(".timer")
+    check("the payment step takes the discount off", page.inner_text(".payline .fee") == "৳80" and "DEMO50" in page.inner_text(".payto"))
+    check("no sideways scroll while paying", no_sideways_scroll())
+    shot("paying")
+    page.check("[name=paidTo][value='bKash|+8801XXXXXXX11']")
+    page.fill("[name=sender]", "01866000001")
+    late_email = "late1@example.com"
+    expire()
+    def back_as(email):
+        me()
+        page.wait_for_selector(".pass, [name=email]")
+        if page.locator("[name=email]").count(): page.fill("[name=email]", email); page.click("text=Continue")
+        page.wait_for_selector(".pass")
+    back_as(late_email)
+    open_contest("solo")
+    check("when the time is over it asks if the money was sent", "Did you already send the ৳80?" in page.inner_text(".signup") and page.locator(".timer").count() == 0)
+    shot("time-over")
+    # meanwhile someone else takes the last place
+    page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('celenica2-demo')); const b = s.regs.find(r => r.refCode === 'DEMO50');
+      s.regs.push(Object.assign({}, b, { id: 900, leaderId: 'CEL-0009', members: [], payment: Object.assign({}, b.payment, { trxId: 'TOOKLAST1', status: 'rejected' }), hasToken: true })); localStorage.setItem('celenica2-demo', JSON.stringify(s)); }""")
+    page.reload(); back_as(late_email); open_contest("solo")
+    page.click("text=Yes, I have paid")
+    check("the late form asks for everything and keeps what was typed", page.input_value("[name=sender]") == "01866000001" and page.is_checked("[name=paidTo][value='bKash|+8801XXXXXXX11']") and "You sent" in page.inner_text(".payto"))
+    page.fill("[name=trxId]", "LATEPAY001")
+    page.click("text=Send for checking")
+    check("with the last place gone, only the difference is asked for", "৳120 is left to pay" in page.inner_text(".registered") and "Already sent" in page.inner_text(".registered"))
+    check("no sideways scroll on what is left", no_sideways_scroll())
+    shot("rest")
+    page.click("#tab-organiser"); tab("Payments")
+    row = pay_row("LATEPAY001")
+    check("the organiser sees what is still to come, and cannot confirm yet", "৳120 still to come" in row.inner_text() and row.locator("text=Confirm").count() == 0)
+    me(); page.wait_for_selector(".pass"); open_contest("solo")
+    page.check("[name=paidTo][value='Nagad|+8801XXXXXXX12']")
+    page.fill("[name=sender]", "01866000001")
+    page.fill("[name=trxId]", "LATEPAY002")
+    page.click("text=Send for checking")
+    check("the second payment is saved", "LATEPAY002" in page.inner_text(".registered") and "left to pay" not in page.inner_text(".registered"))
+    page.click("#tab-organiser"); tab("Payments")
+    check("and both show in one row", "And ৳120, LATEPAY002" in pay_row("LATEPAY001").inner_text() and pay_row("LATEPAY001").locator("text=Confirm").count() == 1)
+    shot("payments-two")
+    page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('celenica2-demo')); s.regs = s.regs.filter(r => r.id !== 900 && r.payment.trxId !== 'LATEPAY001'); localStorage.setItem('celenica2-demo', JSON.stringify(s)); }""")
+    page.set_viewport_size({"width": 1200, "height": 850})
+    page.reload(); page.click("#tab-organiser")
+
     # Many payments: a page at a time
     page.evaluate("""() => {
       const s = JSON.parse(localStorage.getItem('celenica2-demo'));
@@ -427,7 +529,6 @@ with sync_playwright() as p:
     check("no script errors", not errors)
 
     # Event day receiving: split, QR on the pass, the volunteer's page.
-    shot = lambda name: os.environ.get("SHOTS") and page.screenshot(path=f"/tmp/shot-{name}.png")
     page.set_viewport_size({"width": 1200, "height": 850})
     page.click("#tab-organiser")
     tab("Receiving")
@@ -562,7 +663,7 @@ with sync_playwright() as p:
     page.fill("[name=teamName]", "Late Payers")
     page.fill("[name=member1]", "CEL-0006")
     next_step()
-    page.check("[name=method][value=bKash]")
+    page.check("[name=paidTo][value='bKash|+8801XXXXXXX11']")
     page.fill("[name=sender]", "01855000001")
     page.fill("[name=trxId]", "REJECTME01")
     page.click("button[type=submit]")
@@ -626,7 +727,10 @@ with sync_playwright() as p:
     page.fill("[name=before_text]", "Robo Fest, 20 people")
     check("no sideways scroll on the form", no_sideways_scroll())
     page.click(".callform button[type=submit]")
-    check("applying is one step", "Nothing more to do now" in page.inner_text(".callform") and "Executive, Design Club" in page.inner_text(".callform") and "photo" not in page.inner_text(".callform"))
+    check("an executive writes their post", "Write your post" in page.inner_text(".callform"))
+    page.fill("[name=post]", "Joint Secretary")
+    page.click(".callform button[type=submit]")
+    check("applying is one step", "Nothing more to do now" in page.inner_text(".callform") and "Joint Secretary, Design Club" in page.inner_text(".callform") and "photo" not in page.inner_text(".callform"))
     page.click("text=Change my answers")
     check("they are filled in again", page.input_value("[name=department_other]") == "Mechanical" and page.input_value("[name=whatsapp]") == "01812-345678" and page.is_visible("[name=club]"))
     page.select_option("[name=year]", "4th")
