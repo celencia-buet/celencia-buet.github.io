@@ -88,7 +88,7 @@
       at.open === a.code ? lines(app, a) : null);
   }
 
-  // The section: the applications while there is a call to look after, and the codes.
+  // The section: the applications while there is a call to look after, its page and photo form, and the codes.
   C.views.organiserAmbassadors = function (app) {
     var h = C.ui.h, at = C.views.organiserState(app).codes, state = app.store.callState();
     var d = app.store.callAdmin();
@@ -96,8 +96,9 @@
     var part = at.part || (state === "open" || state === "review" ? "apply" : "codes");
     var many = d && d.list.length;
     return h("div", { class: "stack" },
-      C.ui.chips([["apply", "Applications" + (many ? " (" + many + ")" : "")], ["codes", "Codes"]], part, function (v) { at.part = v; app.render(); }),
-      part === "apply" ? C.ui.safe("applications", function () { return C.views.applications(app); }) : C.ui.safe("codes", function () { return C.views.ambassadors(app); }));
+      C.ui.chips([["apply", "Applications" + (many ? " (" + many + ")" : "")], ["page", "Page and photo form"], ["codes", "Codes"]], part, function (v) { at.part = v; app.render(); }),
+      part === "apply" ? C.ui.safe("applications", function () { return C.views.applications(app); })
+        : part === "page" ? C.ui.safe("ambassador page", function () { return C.views.callSettings(app); }) : C.ui.safe("codes", function () { return C.views.ambassadors(app); }));
   };
 
   C.views.ambassadors = function (app) {

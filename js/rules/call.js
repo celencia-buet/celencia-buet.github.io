@@ -1,10 +1,14 @@
 // The call for campus ambassadors: when it is open, applying, choosing people and publishing the results.
-// The live site does the changes in the database (database/18-ambassador-call.sql); this is the demo's copy.
-// callState, callDates and formProblem are used by both.
+// The live site does the changes in the database (database/18-ambassador-call.sql and 19-ambassador-questions.sql);
+// this is the demo's copy. callState, callDates, callPage, formProblem, callAnswers and callProblems are used by both.
 (function (C) {
   "use strict";
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // The lists people choose from. The database checks the same words (19-ambassador-questions.sql), except departments.
   C.callYears = ["1st", "2nd", "3rd", "4th", "5th", "Masters"];
+  C.callDepartments = ["Civil Engineering", "Water Resources Engineering", "Urban and Regional Planning", "Architecture"];   // and Other
+  C.callRoles = ["None", "Member", "Executive", "Top post"];
+  C.callReach = ["Under 50", "50 to 150", "More than 150"];
 
   function dhaka(at) {
     var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(at)).split("-");
@@ -17,6 +21,40 @@
     if (!/^https:\/\/docs\.google\.com\/forms\/\S+$/.test(url)) return "This is not a Google Forms link.";
     if (url.indexOf("CELID") < 0) return "CELID is missing. In the form, use Get pre-filled link and type CELID in the CEL ID box.";
     return null;
+  };
+
+  // "facebook.com/x" becomes "https://facebook.com/x". Empty when it is not a link to that site.
+  function social(url, site) {
+    var m = String(url || "").trim().match(site === "facebook" ? /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)*(?:facebook\.com|fb\.com|fb\.me)\/[^\s"<>]+)$/i
+      : /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)*linkedin\.com\/[^\s"<>]+)$/i);
+    return m && String(url).length <= 300 ? "https://" + m[1] : "";
+  }
+  // The form's fields as one set of answers. What does not apply is left out.
+  C.callAnswers = function (d) {
+    return { year: d.year || "", department: C.text.collapse(d.department === "Other" ? d.department_other : d.department),
+      facebook: String(d.facebook || "").trim(), linkedin: String(d.linkedin || "").trim(),
+      whatsapp: d.same_whatsapp ? "" : String(d.whatsapp || "").trim(),
+      role: d.role || "", club: d.role === "None" ? "" : C.text.collapse(d.club),
+      before: d.before || "", before_text: d.before === "Yes" ? C.text.lines(d.before_text) : "", reach: d.reach || "", why: C.text.lines(d.why) };
+  };
+  // What is wrong with the form, by field. An empty object means it can be sent.
+  C.callProblems = function (d) {
+    var a = C.callAnswers(d), e = {};
+    if (!d.department) e.department = "Choose your department.";
+    else if (a.department.length < 2) e.department_other = "Write your department.";
+    if (C.callYears.indexOf(a.year) < 0) e.year = "Choose your year.";
+    if (!social(a.facebook, "facebook")) e.facebook = "Paste the link to your Facebook profile, like facebook.com/your.name";
+    if (a.linkedin && !social(a.linkedin, "linkedin")) e.linkedin = "Paste the link to your LinkedIn profile, or leave it empty.";
+    if (!d.same_whatsapp && !C.text.phone(a.whatsapp)) e.whatsapp = "Enter an 11 digit Bangladeshi mobile number.";
+    if (C.callRoles.indexOf(a.role) < 0) e.role = "Choose your role.";
+    else if (a.role !== "None" && a.club.length < 2) e.club = "Write the name of your club or chapter.";
+    if (C.callReach.indexOf(a.reach) < 0) e.reach = "Choose how many.";
+    if (["Yes", "No"].indexOf(a.before) < 0) e.before = "Choose yes or no.";
+    else if (a.before === "Yes" && a.before_text.length < 3) e.before_text = "Write where, in a few words.";
+    else if (a.before_text.length > 300) e.before_text = "Keep it under 300 characters.";
+    if (a.why.length < 10) e.why = "Write a sentence or two.";
+    else if (a.why.length > 600) e.why = "Keep it under 600 characters.";
+    return e;
   };
 
   C.rules.call = function (ctx) {
@@ -41,25 +79,42 @@
                opens: a.iso, closes: b.iso };
     };
 
+    // What the page says: { get, todo, email, fb, phones }. Anything empty stays hidden.
+    api.callPage = function () { return state.callPage || (call() || {}).page || {}; };
+    api.setCallPage = function (d) {
+      var p = {}, errors = {};
+      ["get", "todo", "email", "fb", "phones"].forEach(function (k) {
+        var v = C.text.lines(d["page_" + k]);
+        if (v.length > 1000) errors["page_" + k] = "Keep it under 1000 characters.";
+        if (v && k === "email" && !C.text.isEmail(v)) errors.page_email = "Enter a valid email address.";
+        if (v && k === "fb" && !(v = social(v, "facebook"))) errors.page_fb = "Paste the link to the Facebook page.";
+        if (v) p[k] = v;
+      });
+      if (Object.keys(errors).length) return C.result.fields(errors);
+      state.callPage = p;
+      return done();
+    };
+
     api.myCall = function (userId, now) {
       var a = people().find(function (x) { return x.userId === userId; });
       if (!a) return null;
       var code = api.ambassadorFor(userId);
-      return { year: a.year, why: a.why, formUrl: api.callState(now) === "open" ? api.formUrl("call") : "",
-        result: api.callState(now) !== "done" ? null : a.choice === "yes" || (code && code.kind === "amb") ? "yes" : "no" };
+      var result = api.callState(now) !== "done" ? null : a.choice === "yes" || (code && code.kind === "amb") ? "yes" : "no";
+      return { year: a.year, why: a.why, answers: a.answers || {}, formUrl: result === "yes" ? api.formUrl("call") : "", result: result };
     };
     api.applyAmbassador = function (userId, d, now) {
-      var s = api.callState(now), why = C.text.lines(d.why), errors = {};
+      var s = api.callState(now), answers = C.callAnswers(d), errors = C.callProblems(d);
       if (s === null || s === "soon") return C.result.message("Applications have not opened yet.");
       if (s !== "open") return C.result.message("Applications are closed.");
-      if (C.callYears.indexOf(d.year) < 0) errors.year = "Choose your year.";
-      if (why.length < 10) errors.why = "Write a sentence or two.";
-      else if (why.length > 600) errors.why = "Keep it under 600 characters.";
       if (Object.keys(errors).length) return C.result.fields(errors);
       var a = people().find(function (x) { return x.userId === userId; });
       if (!a) people().push(a = { userId: userId, choice: null, at: new Date().toISOString() });
-      a.year = d.year;
-      a.why = why;
+      a.year = answers.year;
+      a.why = answers.why;
+      delete answers.year;
+      delete answers.why;
+      a.answers = Object.assign(answers, { facebook: social(answers.facebook, "facebook"), linkedin: social(answers.linkedin, "linkedin"),
+        whatsapp: C.text.phone(answers.whatsapp) || "" });
       return done();
     };
 
@@ -70,7 +125,7 @@
       return { opens: c.opens, closes: c.closes, published: !!state.callPublished, formUrl: api.formUrl("call"),
         list: people().filter(function (a) { return api.user(a.userId); }).map(function (a) {
           var u = api.user(a.userId);
-          return { id: u.id, name: u.name, university: u.university, phone: u.phone, email: u.email, year: a.year, why: a.why, choice: a.choice, at: a.at };
+          return { id: u.id, name: u.name, university: u.university, phone: u.phone, email: u.email, year: a.year, why: a.why, answers: a.answers || {}, choice: a.choice, at: a.at };
         }) };
     };
     api.chooseApplicant = function (id, choice) {
@@ -98,7 +153,7 @@
       return done();
     };
 
-    // Google Form links: "call" is the CV form, anything else is a contest.
+    // Google Form links: "call" is the photo form for selected ambassadors, anything else is a contest.
     api.formUrl = function (key) {
       var typed = (state.forms || {})[key];
       return typed !== undefined ? typed : ((api.segment(key).submit || {}).url || "");

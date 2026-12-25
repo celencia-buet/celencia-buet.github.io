@@ -16,7 +16,8 @@ var CONFIG = {
     key: "sb_publishable_x8vNq_MG4VGFFa-uFLDL2w_hNvXEfBD"
   },
   // The call for campus ambassadors, demo only (the live site reads app.call_setup). null hides it.
-  call: { opens: "2027-01-01T00:00:00+06:00", closes: "2027-01-07T23:59:59+06:00" },
+  call: { opens: "2027-01-01T00:00:00+06:00", closes: "2027-01-07T23:59:59+06:00",
+    page: { todo: "Tell your campus about CELENCIA\nShare our posts and updates\nHelp your friends register" } },
   // Text shown on the public pages. A part still in [brackets] stays hidden until it is replaced.
   site: {
     department: "Department of Civil Engineering",   // the home page and the footer

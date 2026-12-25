@@ -23,7 +23,7 @@
       return { id: n.id, heading: n.heading || n.text || "", body: n.body || "", important: !!n.important, madeAt: n.made_at };
     });
     config.tokenPer = s.token_per || "entry";
-    config.call = info.call ? { opens: info.call.opens, closes: info.call.closes, published: !!info.call.published } : null;
+    config.call = info.call ? { opens: info.call.opens, closes: info.call.closes, published: !!info.call.published, page: info.call.page || {} } : null;
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
                open: c.open, seats: c.seat_limit, seatsTaken: c.seats_taken == null ? null : c.seats_taken, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields,
@@ -202,7 +202,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (18-ambassador-call.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (19-ambassador-questions.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
@@ -315,12 +315,18 @@
     };
     store.trussShare = function (apply) { return send("admin_truss_share", { apply: apply }, function (moves) { return { moves: moves }; }); };
 
-    // The call for ambassadors (18-ambassador-call.sql).
+    // The call for ambassadors (18-ambassador-call.sql, 19-ambassador-questions.sql).
     store.myCall = function () {
       var m = state.myCall;
-      return m ? { year: m.year, why: m.why, formUrl: m.form_url || "", result: m.result || null } : null;
+      return m ? { year: m.year, why: m.why, answers: m.answers || {}, formUrl: m.form_url || "", result: m.result || null } : null;
     };
-    store.applyAmbassador = function (me, d) { return change("apply_ambassador", { year: d.year || null, why: d.why || "" }); };
+    store.applyAmbassador = function (me, d) {
+      var problems = C.callProblems(d);   // shows them all at once; the database checks again
+      return Object.keys(problems).length ? C.result.fields(problems) : change("apply_ambassador", { answers: C.callAnswers(d) });
+    };
+    store.setCallPage = function (d) {
+      return change("admin_set_call", { changes: { page: { get: d.page_get, todo: d.page_todo, email: d.page_email, fb: d.page_fb, phones: d.page_phones } } });
+    };
     store.callAdmin = function () { return state.callAdmin || null; };
     // Marking people is quick work on a long list, so only the marked one changes here, without reloading everything.
     store.chooseApplicant = function (id, choice) {

@@ -542,7 +542,7 @@ select t.as('admin@x.com');
 select admin_truss_set('{"paused":false}');
 select t.ok(jsonb_array_length(truss_board() -> 'results') = 2, 'and come back');
 select t.ok(not truss_board()::text like '%Truss Person%', 'the big screen shows no person''s name');
-select t.ok(admin_backup() ->> 'schema' = '18' and jsonb_array_length(admin_backup() #> '{tables,trusses}') = 6, 'the backup holds the trusses');
+select t.ok(admin_backup() ->> 'schema' = '19' and jsonb_array_length(admin_backup() #> '{tables,trusses}') = 6, 'the backup holds the trusses');
 reset role;
 select t.ok((select count(*) from app.audit_log where what = 'trusses' and who = 'ts@x.com') >= 3, 'history shows who entered results');
 drop table t.tr;

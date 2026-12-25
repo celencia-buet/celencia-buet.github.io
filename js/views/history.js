@@ -16,7 +16,8 @@
     registration_opens: "Registration opens", registration_closes: "Registration closes", answers_editable_until: "Answers can be changed until",
     event_name: "Event name", token_per: "Money back places counted per", stations: "Stations", station_plan: "Station split", kit_qr: "QR on passes",
     sizes_locked: "Shirt sizes locked", stations_closed_at: "Stations closed", grams: "Weight (g)", weight: "Weight (g)", load_kg: "Load (kg)", deform_mm: "Deformation (mm)",
-    station: "Station", contest: "Contest", paused_at: "Results paused", closed: "Closed stations", role: "Role" };
+    station: "Station", contest: "Contest", paused_at: "Results paused", closed: "Closed stations", role: "Role",
+    club: "Club", before: "Ambassador before", before_text: "Where", reach: "Students they can reach", why: "Why", page: "Page text" };
   // Columns that say nothing to a person.
   var SKIP = { number: 1, id: 1, only_row: 1, created_at: 1, added_at: 1, saved_at: 1, made_at: 1, has_token: 1, place: 1 };
 
@@ -144,12 +145,13 @@
         else if (!r.new) x.what = "Ambassador application removed";
         else if (r.old.choice !== r.new.choice) Object.assign(x, a.choice === "yes" ? { what: "Marked as selected for ambassador", tone: "yes" }
           : a.choice === "no" ? { what: "Marked as not selected for ambassador", tone: "no" } : { what: "Ambassador choice cleared" });
-        else Object.assign(x, { what: "Ambassador application changed", diff: diff(r.old, r.new, ["year", "why"]) });
+        else Object.assign(x, { what: "Ambassador application changed", diff: diff(Object.assign({}, r.old.answers, r.old), Object.assign({}, r.new.answers, r.new),
+          ["year", "department", "facebook", "linkedin", "whatsapp", "role", "club", "before", "before_text", "reach", "why"]) });
         put(x);
       },
       call_setup: function (r) {
         put({ what: r.old && r.new && !r.old.published_at && r.new.published_at ? "Published the ambassador results" : "Ambassador call changed", about: "",
-          diff: r.old && r.new ? diff(r.old, r.new, ["opens_at", "closes_at", "form_url"]) : [] });
+          diff: r.old && r.new ? diff(r.old, r.new, ["opens_at", "closes_at", "form_url", "page"]) : [] });
       },
       submissions: function (r) {
         var s = r.new || r.old;

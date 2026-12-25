@@ -47,7 +47,7 @@ nav.tabs button.tab[aria-current="page"] { background: transparent; color: var(-
 
 button.chip { background: #fff; color: var(--cobalt); border-radius: 22px; padding: 6px 16px; }
 button.chip[aria-pressed="true"] { background: var(--cobalt); color: #fff; }
-.filters select { width: auto; }
+.organiser .filters select { width: 100%; margin-top: 4px; text-overflow: ellipsis; }
 button.ok { background: var(--ok); border-color: var(--ok); }
 .pager { justify-content: center; margin-top: 16px; }
 
@@ -176,9 +176,19 @@ button.crow:hover { border-color: var(--cobalt); }
 .ap-head > div { min-width: 0; overflow-wrap: anywhere; }
 .ap-head .hint { margin: 2px 0; }
 .ap-why { white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 12px; }
-.applicant .row button { min-height: 44px; }
+.applicant .row button, .applicant .row .button { min-height: 44px; }
+.ap-links { margin-bottom: 10px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+.tags li { background: #eeeafb; border-radius: 6px; padding: 3px 9px; font-size: 14px; overflow-wrap: anywhere; }
+.tags .on { background: #cfeee2; color: #07503d; }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; margin-top: 6px; }
+.filters > div { min-width: 0; }
+.organiser .filters select { width: 100%; margin-top: 4px; text-overflow: ellipsis; }
+@media (min-width: 760px) { .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.row.shown { align-items: center; min-height: 44px; margin-top: 12px; }
 button.no { background: var(--bad); border-color: var(--bad); }
 .formbox form { max-width: 640px; }
+.formbox form + .row { margin-top: 12px; }
 .hint.good { color: var(--ok); font-weight: 700; }
 .grid-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; max-width: 420px; }
 

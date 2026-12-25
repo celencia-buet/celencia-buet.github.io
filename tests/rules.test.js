@@ -419,22 +419,52 @@ test("receiving: the proposed split is even, keeps universities together and cut
 test("the ambassador call: open between its dates, one application each, results only when published", () => {
   const { s, ids: [a, b] } = setup(2);
   const early = new Date("2026-12-31T23:59:00+06:00"), open = new Date("2027-01-07T23:00:00+06:00"), late = new Date("2027-01-08T00:01:00+06:00");
-  const answer = { year: "2nd", why: "I know every batch well" };
+  const answer = { year: "2nd", department: "Civil Engineering", facebook: "facebook.com/a", same_whatsapp: "yes", role: "None", before: "No", reach: "Under 50", why: "I know every batch well" };
   assert.deepEqual([early, open, late].map((t) => s.callState(t)), ["soon", "open", "review"]);
   assert.equal(s.callDates().range, "1 to 7 Jan");
   assert.ok(!s.applyAmbassador(a, answer, early).ok && !s.applyAmbassador(a, answer, late).ok);
   assert.ok(s.applyAmbassador(a, { year: "", why: "Hi" }, open).errors.year && s.applyAmbassador(a, { year: "", why: "Hi" }, open).errors.why);
   assert.ok(s.applyAmbassador(a, answer, open).ok && s.applyAmbassador(b, answer, open).ok);
-  assert.ok(s.applyAmbassador(a, { year: "3rd", why: answer.why }, open).ok);
+  assert.ok(s.applyAmbassador(a, Object.assign({}, answer, { year: "3rd" }), open).ok);
   assert.equal(s.callAdmin().list.length, 2);
   assert.equal(s.myCall(a, open).year, "3rd");
   assert.ok(s.chooseApplicant(a, "yes").ok);
   assert.equal(s.myCall(a, late).result, null);
   assert.ok(!s.publishCall(50, open).ok);
+  assert.ok(s.setForm("call", "https://docs.google.com/forms/d/e/x/viewform?entry.1=CELID").ok);
+  assert.ok(!s.myCall(a, open).formUrl && !s.myCall(a, late).formUrl, "nobody is asked for a photo before the results");
   assert.equal(s.publishCall(50, late).selected, 1);
   assert.deepEqual([a, b].map((x) => s.myCall(x, late).result), ["yes", "no"]);
+  assert.deepEqual([a, b].map((x) => !!s.myCall(x, late).formUrl), [true, false], "only a selected person is asked for a photo");
   assert.equal(s.ambassadorFor(a).limit, 50);
   assert.ok(!s.chooseApplicant(b, "yes").ok);
+});
+test("the ambassador questions: what is missing is named, and links are only real ones", () => {
+  const { s, ids: [a] } = setup(1), open = new Date("2027-01-03T10:00:00+06:00");
+  const good = { year: "4th", department: "Other", department_other: " Mechanical  Engineering ", facebook: "www.facebook.com/a.b", linkedin: "linkedin.com/in/a",
+    whatsapp: "01812-345678", role: "Executive", club: "ASCE", before: "Yes", before_text: "Robo Fest", reach: "50 to 150", why: "I know every batch well" };
+  assert.deepEqual(Object.keys(C.callProblems({})).sort(), ["before", "department", "facebook", "reach", "role", "whatsapp", "why", "year"]);
+  assert.deepEqual(Object.keys(C.callProblems(good)), []);
+  const wrong = (d) => Object.keys(C.callProblems(Object.assign({}, good, d)));
+  assert.deepEqual(wrong({ facebook: "javascript:alert(1)//facebook.com/x" }), ["facebook"]);
+  assert.deepEqual(wrong({ facebook: "https://facebook.com.evil.com/x" }), ["facebook"]);
+  assert.deepEqual(wrong({ facebook: "https://m.facebook.com/profile.php?id=1" }), []);
+  assert.deepEqual(wrong({ linkedin: "example.com/in/x" }), ["linkedin"]);
+  assert.deepEqual(wrong({ department_other: "" }), ["department_other"]);
+  assert.deepEqual(wrong({ club: "", before_text: "" }), ["club", "before_text"]);
+  assert.deepEqual(wrong({ club: "", before_text: "", role: "None", before: "No" }), []);
+  assert.ok(s.applyAmbassador(a, good, open).ok);
+  const x = s.myCall(a, open).answers;
+  assert.deepEqual([x.department, x.facebook, x.whatsapp], ["Mechanical Engineering", "https://www.facebook.com/a.b", "+8801812345678"]);
+  assert.ok(s.applyAmbassador(a, Object.assign({}, good, { role: "None", same_whatsapp: "yes" }), open).ok);
+  assert.deepEqual([s.myCall(a, open).answers.club, s.myCall(a, open).answers.whatsapp], ["", ""]);
+});
+test("the ambassador page: empty parts are left out", () => {
+  const { s } = setup(0);
+  assert.ok(s.callPage().todo && !s.callPage().get);
+  assert.ok(s.setCallPage({ page_email: "nope", page_fb: "http://example.com" }).errors.page_email);
+  assert.ok(s.setCallPage({ page_get: " T-shirt\n", page_fb: "facebook.com/page" }).ok);
+  assert.deepEqual(s.callPage(), { get: "T-shirt", fb: "https://facebook.com/page" });
 });
 test("a form link must be a Google Form with CELID", () => {
   const { s } = setup(0);

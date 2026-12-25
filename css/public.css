@@ -14,7 +14,20 @@ button.call { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16
 .contest-page .sheet > .status + h1.title { margin-top: 10px; }
 .callform form { max-width: 560px; }
 .callform .fine { max-width: 560px; }
-.callform dd { white-space: pre-wrap; }
+.callform .fine + dl { margin-top: 14px; }
+.callform [hidden] { display: none; }
+.callform .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0 14px; align-items: start; }
+.callform label.check { margin: 10px 0 0; }
+.callform label.check input { flex: none; }
+.callform .submit-file { border: 1px solid var(--line); border-left: 4px solid var(--cobalt); border-radius: 10px; background: #fff; padding: 16px 18px; margin: 16px 0 20px; }
+.callform h3 { margin: 0 0 4px; font-weight: 700; }
+.callabout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 18px 28px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.callabout h2 { font-size: 20px; margin: 0 0 8px; }
+.callabout ul { margin: 0; padding-left: 20px; }
+.callabout li { margin: 4px 0; overflow-wrap: anywhere; }
+.callabout dl { margin: 0; }
+.callabout dd { overflow-wrap: anywhere; }
+.callform dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .contest-page .sheet > ul { padding-left: 20px; }
 .contest-page .sheet > ul.callfacts { padding-left: 0; }
 

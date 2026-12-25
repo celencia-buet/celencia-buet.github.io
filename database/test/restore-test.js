@@ -30,7 +30,7 @@ ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admi
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
   "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
-  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql"];
+  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql", "../19-ambassador-questions.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);
@@ -62,6 +62,16 @@ ok(psql(to, "select nextval(pg_get_serial_sequence('app.entries', 'id')) > max(i
 
 // queue places carry on after a restore, so a new arrival goes to the back
 ok(psql(to, "select nextval('app.truss_place') > coalesce(max(place), 0) from app.trusses;") === "t", "new arrivals join the back of the queues");
+
+// a backup taken before 19-ambassador-questions.sql has no answers and no page text
+const before19 = JSON.parse(JSON.stringify(backup));
+before19.schema = 18;
+before19.tables.call_setup.forEach((r) => delete r.page);
+before19.tables.applications.forEach((r) => delete r.answers);
+emptyDatabase();
+restore.sql(before19).forEach((p) => psql(to, p));
+ok(psql(to, "select count(*) from app.applications where answers = '{}';") === String(backup.tables.applications.length) && backup.tables.applications.length > 0
+  && psql(to, "select page from app.call_setup;") === "{}", "a backup from before the ambassador questions restores");
 
 // a backup taken before 18-ambassador-call.sql has no call and no contest marked TBA
 const before18 = JSON.parse(JSON.stringify(backup));
