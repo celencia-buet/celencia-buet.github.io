@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/test/demo-contests.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/test/demo-contests.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -648,10 +648,16 @@ with sync_playwright() as p:
     open_contest("quiz")
     page.fill("[name=refCode]", "asce-r")
     page.click("button:text-is('Check')")
-    check("the code can be tried first", see("You pay ৳50 instead of ৳100. 1 place left."))
+    check("the code can be tried first", see("৳50 off. 1 place left.") and page.inner_text(".willpay") == "You will pay ৳50 ৳100")
     page.click("text=Continue to payment")
     page.wait_for_selector(".timer")
     check("the database holds the place", sql("select code, discount from app.holds") == ("ASCE-R", 50))
+    page.click(".payend .cancel")
+    page.click("text=Yes, cancel")
+    page.wait_for_selector(".willpay")
+    check("Cancel frees it in the database", sql("select count(*) from app.holds")[0] == 0)
+    page.click("text=Continue to payment")
+    page.wait_for_selector(".timer")
     sql("update app.holds set until = now() - interval '1 second'")
     sql("update app.ambassadors set token_limit = 1 where code = 'ASCE-R'")
     page.check("[name=paidTo][value='Nagad|+8801711111111']")
@@ -1125,7 +1131,7 @@ with sync_playwright() as p:
         c.execute("truncate app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
         c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
         c.execute("delete from app.notices")
-    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql")], check=True, capture_output=True)
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql")], check=True, capture_output=True)
     sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
     page.evaluate("localStorage.clear()")
     page.set_viewport_size({"width": 360, "height": 740})

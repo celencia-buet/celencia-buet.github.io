@@ -2,6 +2,8 @@
 \o /dev/null
 \ir ../20-payments.sql
 \ir ../20-payments.sql
+\ir ../21-cancel-payment.sql
+\ir ../21-cancel-payment.sql
 reset role; select t.as(null);
 delete from app.entries; delete from app.staff where role = 'payments'; delete from app.ambassadors;
 update app.settings set registration_opens = null, registration_closes = null;
@@ -20,6 +22,7 @@ grant execute on function t.hold(text, text, text, text[]), t.pay(text, text, te
 
 set role anon;
 select t.fails('select t.hold(''p1'')', 'permission denied', 'a visitor cannot hold a seat');
+select t.fails('select cancel_hold(''p1'')', 'permission denied', 'or cancel one');
 reset role; set role authenticated;
 
 -- numbers
@@ -69,6 +72,15 @@ select t.fails('select t.hold(''p2'', ''CLUB1'', ''Team P'')', 'already used a c
 select t.hold('p2', '', 'Team P');
 select t.fails('select t.pay(''p2'', ''PAYTRX0001'', ''Team P'')', 'already been submitted', 'a transaction ID is used once');
 select t.ok(t.pay('p2', 'PAYTRX0002', 'Team P', '01722222222') ->> 'owed' = '0', 'a number hidden after the money was sent is still taken');
+
+-- cancelling
+select t.as('p5@x.com'); select t.hold('p1', 'ONE1');
+select t.as('p6@x.com'); select cancel_hold('p1');
+select t.fails('select t.hold(''p1'', ''ONE1'')', 'All places', 'nobody can cancel for someone else');
+select t.as('p5@x.com'); select cancel_hold('p1');
+select t.fails('select t.pay(''p1'', ''PAYTRX0099'')', 'Go back to the details', 'after cancelling there is nothing to pay for');
+select t.as('p6@x.com'); select t.ok(t.hold('p1', 'ONE1') ->> 'discount' = '150', 'a cancelled place is free at once');
+select cancel_hold('p1');
 
 -- the last place
 select t.as('p5@x.com'); select t.hold('p1', 'ONE1');

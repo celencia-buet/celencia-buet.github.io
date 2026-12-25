@@ -210,7 +210,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (20-payments.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (21-cancel-payment.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
@@ -237,6 +237,7 @@
     store.registerHeld = function (me, seg, d, payment) {
       return change("register_held", Object.assign(entryArgs(seg, d), paymentArgs(payment)), function (x) { return { owed: x.owed }; });
     };
+    store.cancelHold = function (me, seg) { return call("cancel_hold", { contest: seg }).then(function () { return C.result.ok(); }, missing); };
     store.payRest = function (me, entry, d) { return change("pay_rest", Object.assign({ entry: entry }, paymentArgs(d))); };
     store.invite = function (me, entry, id) { return change("invite", { entry: entry, member_id: id }); };
     store.withdrawInvite = function (me, entry, id) { return change("withdraw_invite", { entry: entry, member_id: id }); };

@@ -30,7 +30,7 @@ ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admi
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
   "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
-  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql", "../19-ambassador-questions.sql", "../20-payments.sql"];
+  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql", "../19-ambassador-questions.sql", "../20-payments.sql", "../21-cancel-payment.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);

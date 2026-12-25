@@ -1,6 +1,6 @@
 // Registering in two steps: the details are checked and a seat and a place on the code are held for 10 minutes, then the
 // person pays. Also the payment numbers of each contest, the discount, and paying late or the rest.
-// The live site does all of this in the database (database/20-payments.sql); this is the demo's copy.
+// The live site does all of this in the database (database/20-payments.sql and 21-cancel-payment.sql); this is the demo's copy.
 // C.readPayment, C.HOLD_MINUTES are used by both.
 (function (C) {
   "use strict";
@@ -84,6 +84,11 @@
         state.holds.push(x);
       }
       return done({ hold: { until: x.until, fee: x.fee, discount: x.discount, code: x.code, numbers: numbers } });
+    };
+
+    api.cancelHold = function (me, segId) {
+      state.holds = state.holds.filter(function (y) { return y.userId !== me || y.segId !== segId; });
+      return done();
     };
 
     // Step 2, in time or late. owed: what is still to be sent, because the last place was gone.

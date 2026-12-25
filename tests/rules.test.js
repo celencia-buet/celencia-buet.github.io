@@ -290,6 +290,10 @@ test("holding a place while paying: in time, late, and late with the place gone"
   assert.match(s.checkCode(ids[2], "solo", "one", at(5)).errors.refCode, /All places/);
   assert.ok(s.registerHeld(ids[1], "solo", answers("one"), { sender: "01755000001", trxId: "TRX000001" }, at(6)).errors.paidTo);
   assert.strictEqual(s.checkCode(ids[2], "solo", "one", at(11)).left, 1, "free again when the time ends");
+  assert.ok(s.holdRegistration(ids[3], "solo", answers("one"), at(11)).ok && s.checkCode(ids[2], "solo", "one", at(11)).errors);
+  assert.ok(s.cancelHold(ids[4], "solo").ok && s.checkCode(ids[2], "solo", "one", at(11)).errors, "cancelling frees only your own");
+  assert.ok(s.cancelHold(ids[3], "solo").ok);
+  assert.strictEqual(s.checkCode(ids[2], "solo", "one", at(11)).left, 1, "a cancelled place is free at once");
   assert.ok(s.holdRegistration(ids[2], "solo", answers("ONE"), at(11)).ok);
   const lost = s.registerHeld(ids[1], "solo", answers("one"), sent("TRX000001"), at(12));
   assert.deepStrictEqual([lost.owed, lost.reg.payment.amount, lost.reg.payment.discount, lost.reg.refCode], [50, 150, 0, ""]);

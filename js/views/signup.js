@@ -84,28 +84,36 @@
       if (focus) { card.scrollIntoView({ block: "start" }); card.querySelector("h2").focus({ preventScroll: true }); }
     }
 
-    // The box for a code, with a button to try it before going on.
+    // The box for a code and what the person will pay. A code is tried when they leave the box, press Check, or came with a link.
     function codeBox() {
       var box = C.ui.field("refCode", "Ambassador or club code (optional)", { placeholder: "Only if you were given one", autocomplete: "off", maxlength: 20 });
       var input = box.querySelector("input"), error = box.querySelector(".error"), said = h("p", { class: "code-ok", role: "status", hidden: true });
-      var button = C.ui.button("Check", function () {
-        button.disabled = true;
+      var total = h("p", { class: "willpay" }), tried = "";
+      function pays(discount) {
+        total.replaceChildren("You will pay ", h("b", null, C.ui.money(seg.fee - discount)), discount ? " " : "", discount ? h("s", null, C.ui.money(seg.fee)) : "");
+      }
+      function check(asked) {
+        var code = C.text.refCode(input.value);
+        if (code === tried || (!code && !asked)) return;
+        tried = code;
         C.then(app.store.checkCode(me, seg.id, input.value), function (res) {
-          button.disabled = false;
+          if (tried !== code) return;   // typed something else meanwhile
+          if (!res.ok) tried = "";
           error.textContent = res.ok ? "" : Object.values(res.errors)[0];
           said.hidden = !res.ok;
-          if (!res.ok) return;
-          var places = res.left === null || res.left === undefined ? "" : " " + res.left + (res.left === 1 ? " place" : " places") + " left.";
-          said.textContent = res.discount ? "Code accepted. You pay " + C.ui.money(res.fee - res.discount) + " instead of " + C.ui.money(res.fee) + "." + places
-            : "Code accepted." + places;
+          pays(res.ok ? res.discount : 0);
+          if (res.ok) said.replaceChildren(h("b", null, "Code accepted."), (res.discount ? " " + C.ui.money(res.discount) + " off." : "") +
+            (res.left === null || res.left === undefined ? "" : " " + res.left + (res.left === 1 ? " place" : " places") + " left."));
         });
-      }, "quiet");
-      input.addEventListener("input", function () { said.hidden = true; error.textContent = ""; });
-      var row = h("div", { class: "coderow" }, button);
+      }
+      input.addEventListener("input", function () { tried = ""; said.hidden = true; error.textContent = ""; pays(0); });
+      input.addEventListener("blur", function () { check(false); });
+      var row = h("div", { class: "coderow" }, C.ui.button("Check", function () { check(true); }, "quiet"));
       box.insertBefore(row, input);
       row.prepend(input);
       box.append(said);
-      return box;
+      pays(0);
+      return { box: box, total: total, check: check };
     }
 
     function details() {
@@ -119,7 +127,8 @@
       // A code from an ambassador's link fills the box once, so a person who clears it is not given it again.
       var link = C.views.savedCode(app);
       if (link && draft.link !== link) { draft.link = link; draft.values.refCode = link; }
-      fields.push(codeBox(), h("p", { class: "hint" }, "Each person can use one code, for one contest."));
+      var code = codeBox();
+      fields.push(code.box, h("p", { class: "hint" }, "Each person can use one code, for one contest."), code.total);
       var form = remember(C.ui.form(fields, "Continue to payment", function (d) {
         Object.assign(draft.values, d);
         keep();
@@ -128,6 +137,7 @@
           return res;
         });
       }, function () { go("pay"); }));
+      code.check(false);
       return h("div", null, form, h("p", { class: "hint" }, "We check your details first. Then your place is held for " + C.HOLD_MINUTES + " minutes while you pay."));
     }
 
@@ -146,8 +156,8 @@
 
     function timer() {
       var left = h("span", { class: "clock" }), bar = h("i"), box = h("div", { class: "timer", role: "timer" },
-        h("div", { class: "line" }, h("span", null, h("b", null, draft.hold.discount ? "Your place and discount are held for you" : "Your place is held for you"), h("br"),
-          h("small", null, "Pay and press Register before the time ends.")), left), h("div", { class: "track" }, bar));
+        h("div", { class: "line" }, h("b", null, draft.hold.discount ? "Your place and discount are held for you" : "Your place is held for you"), left),
+        h("p", null, "You can leave to pay in the bKash or Nagad app. Your place stays held until the time ends."), h("div", { class: "track" }, bar));
       var tick = function () {
         var s = Math.ceil((draft.hold.until - Date.now()) / 1000);
         if (!card.isConnected && clock) return clearInterval(clock);
@@ -166,7 +176,30 @@
         h("p", { class: "fine", role: "status" }, "Your details are fine."), timer(),
         C.views.paymentFields(app, { amount: due(), rows: rows(), numbers: draft.hold.numbers, kept: true })
       ], "Register", send, "Registered. The organisers will check your payment."));
-      return h("div", null, form, C.ui.button("Back to details", function () { go("details"); }, "quiet small back"));
+      // Register, Back to details and Cancel in one line. Cancel asks once, below them, and nothing typed is lost.
+      var back = C.ui.button("Back to details", function () { go("details"); }, "quiet"), cancel = C.ui.button("Cancel", function () { ask(true); }, "no cancel");
+      var register = form.querySelector("button[type=submit]"), line = h("div", { class: "payend" }), sure = h("div", { class: "cancelbox", role: "alertdialog", "aria-label": "Cancel this registration?", hidden: true },
+        h("h3", null, "Cancel this registration?"),
+        h("p", null, (draft.hold.discount ? "Your place and your discount" : "Your place") + " will go to someone else. ", h("b", null, "Already sent the money? Do not cancel."), " Fill in the transaction ID and press Register."),
+        h("div", { class: "row" }, C.ui.button("Yes, cancel", giveUp, "no"), C.ui.button("Keep my place", function () { ask(false); }, "quiet")));
+      register.replaceWith(line);
+      line.append(register, back, cancel);
+      function ask(on) {
+        sure.hidden = !on;
+        back.hidden = cancel.hidden = on;
+        if (on) sure.scrollIntoView({ block: "nearest" });
+      }
+      return h("div", null, form, sure);
+    }
+
+    function giveUp() {
+      C.then(app.store.cancelHold(me, seg.id), function (res) {
+        if (!res.ok) return C.ui.toast(Object.values(res.errors)[0]);
+        draft.hold = null;
+        ["paidTo", "sender", "trxId"].forEach(function (k) { delete draft.values[k]; });
+        C.ui.toast("Cancelled. Your place is free for others.");
+        go("details");
+      });
     }
 
     function timeOver() {
