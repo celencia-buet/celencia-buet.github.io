@@ -18,7 +18,7 @@ window.supabase = { createClient: function () {
     rpc: function (name, args) { return window.fakeRpc(who() || "", name, args || {}); },
     auth: {
       getSession: function () { return Promise.resolve({ data: { session: who() ? { user: { email: who() } } : null }, error: null }); },
-      signInWithOAuth: function () { localStorage.setItem("fake-email", localStorage.getItem("fake-next")); location.reload(); return Promise.resolve({}); },
+      signInWithOAuth: function () { localStorage.setItem("fake-email", localStorage.getItem("fake-next")); location.replace(location.pathname); return Promise.resolve({}); },
       signOut: function () { localStorage.removeItem("fake-email"); return Promise.resolve({}); }
     }
   };
@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/test/demo-contests.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -128,6 +128,15 @@ def pay(trx):
 
 def tab(name):
     page.click(f"nav.tabs button:has-text('{name}')")
+
+
+def open_access():
+    page.click("[data-menu=access] >> text=Manage access")
+    page.wait_for_selector("[name=staff]")
+
+
+def add_person():
+    page.click("button:text-is('Add a person')")
 
 
 def pay_row(trx):
@@ -304,7 +313,7 @@ with sync_playwright() as p:
     check("the organiser panel has its band, with sign out, and Admin is the filled button", see("Admin panel", "#orgband") and page.inner_text("#tab-organiser") == "Admin" and see("Sign out", "#orgband")
           and page.locator("#tab-organiser[aria-current=page]").count() == 1 and page.locator("#tab-participant[aria-current]").count() == 0)
     check("an organiser with no ID yet gets a Make my ID button (the words hide on a phone, the label stays)", page.get_attribute("#tab-participant", "aria-label") == "Make my ID" and page.evaluate("document.querySelector('#tab-participant .idtext').textContent") == "Make my ID")
-    tab("Notices")
+    tab("Settings"); page.click("[data-menu=notices] button")
     page.fill("[name=heading]", "Registration closes tonight")
     page.fill("[name=body]", "Last chance.\nStart at https://example.com/start or [the form](https://example.com/form)")
     page.check("[name=important]")
@@ -318,7 +327,7 @@ with sync_playwright() as p:
     page.click("#banner button")
     check("the details and their links show on the Notices page", page.locator(".notice.important .nbody a").count() == 2 and page.locator(".notice.important .nbody a").nth(1).get_attribute("href") == "https://example.com/form")
     page.click("#tab-organiser")
-    tab("Notices")
+    tab("Settings"); page.click("[data-menu=notices] button")
     page.locator(".noticerow button").click()
     page.locator(".noticerow button").click()
     check("the admin can remove it", see("Nothing published yet."))
@@ -338,7 +347,7 @@ with sync_playwright() as p:
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     check("home says a university is waiting", see("1 new university to add or merge"))
-    tab("Lists and settings")
+    tab("Settings")
     check("the organiser sees the new name", see("New universities (1)"))
     page.click("[data-menu=universities] >> text=Review")
     page.wait_for_selector(".newuni")
@@ -347,8 +356,9 @@ with sync_playwright() as p:
     page.fill("[name=approve]", "Hill Tracts Test University")
     page.click("text=Add to list")
     check("the name can be approved with its spelling fixed", see("Nothing waiting"))
-    page.click("text=Back to Lists and settings")
-    page.click("[data-menu=access] >> text=Manage access")
+    page.click("text=Back to Settings")
+    open_access()
+    add_person()
     page.fill("[name=email]", "money@x.com")
     page.select_option("[name=role]", "payments")
     page.click("text=Give access")
@@ -402,8 +412,8 @@ with sync_playwright() as p:
     pay_row("TRX00000003").locator("text=Confirm").wait_for(timeout=5000)
     check("admin undoes in place", called == ["set_payment_status"])
 
-    tab("Lists and settings")
-    check("the admin sees six cards", page.locator(".menu-card").count() == 6)
+    tab("Settings")
+    check("the admin sees seven cards", page.locator(".menu-card").count() == 7)
     with page.expect_download() as dl:
         page.click("text=Download full backup")
     backup_file = pathlib.Path(dl.value.path())
@@ -434,7 +444,7 @@ with sync_playwright() as p:
     page.reload()
     page.wait_for_selector("text=Waiting for you")
     check("without file 10 Home has no backup line", "backup" not in page.inner_text("#app").lower())
-    tab("Lists and settings")
+    tab("Settings")
     check("and the card says which file to run", "Run database/10-backup.sql" in page.inner_text("[data-menu=backup]"))
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("alter function public.not_there_yet() rename to admin_last_backup")
@@ -461,7 +471,7 @@ with sync_playwright() as p:
     csv = pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig")
     check("money back list downloads", '"AMB07"' in csv and "Arif Hasan" in csv)
 
-    tab("Ambassadors and clubs")
+    tab("Ambassadors")
     page.click("text=Add a code")
     page.fill("[name=memberId]", nadia)
     page.fill("[name=uses]", "2")
@@ -500,14 +510,15 @@ with sync_playwright() as p:
     check("admin fixes a student ID", True)
     page.click("text=Back to organiser page")
     page.wait_for_selector(".organiser")
-    tab("Lists and settings")
-    page.click("[data-menu=access] >> text=Manage access")
-    page.locator("tr", has_text="money@x.com").locator("button", has_text="Remove").click()
-    page.locator("tr", has_text="money@x.com").locator("button", has_text="Press again").click()
-    page.locator("tr", has_text="money@x.com").wait_for(state="detached", timeout=5000)
+    tab("Settings")
+    open_access()
+    page.fill("[name=staff]", "money")
+    page.locator("[data-staff='money@x.com']").locator("button", has_text="Remove").click()
+    page.locator("[data-staff='money@x.com']").locator("button", has_text="Press again").click()
+    page.locator("[data-staff='money@x.com']").wait_for(state="detached", timeout=5000)
     check("admin removes the checker", True)
 
-    tab("Ambassadors and clubs")
+    tab("Ambassadors")
     fix = page.locator("[data-code=FIX9]")
     check("a deleted entry frees its place", "00/02" in fix.inner_text())
     fix.locator("text=Edit").click()
@@ -538,8 +549,9 @@ with sync_playwright() as p:
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("update app.contests set seat_limit = 40 where id = 'quiz'")
     tab("Contests")
+    page.click(".crow[data-card=quiz]")
     page.click("text=Refresh")
-    quiz = page.locator("[data-card=quiz]")
+    quiz = page.locator("#app")
     quiz.locator("text=of 40 seats").wait_for(timeout=5000)
     check("a seat limit shows on the card", quiz.locator("meter").count() == 1)
     quiz.locator("button", has_text="Close").click()
@@ -555,6 +567,7 @@ with sync_playwright() as p:
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     tab("Contests")
+    page.click(".crow[data-card=quiz]")
     quiz.locator("text=Reopen").click()
     quiz.locator("button", has_text="Close").wait_for(timeout=5000)
     with psycopg.connect(dbname=DB) as c:
@@ -609,13 +622,14 @@ with sync_playwright() as p:
     switch("admin@x.com")
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
-    tab("Ambassadors and clubs")
+    tab("Ambassadors")
     page.locator("[data-code=ASCE-R] >> text=Show list").click()
     check("the organiser sees who used it", see("Mitu Das", "[data-code=ASCE-R]"))
 
     # A checker on a phone: search by transaction ID, confirm in place.
-    tab("Lists and settings")
-    page.click("[data-menu=access] >> text=Manage access")
+    tab("Settings")
+    open_access()
+    add_person()
     page.fill("[name=email]", "money@x.com")
     page.select_option("[name=role]", "payments")
     page.click("text=Give access")
@@ -679,7 +693,7 @@ with sync_playwright() as p:
             page.evaluate("document.querySelector('#tab-organiser').click()")   # hidden on a phone once in the panel
             page.wait_for_selector(".organiser")
             for name, file in [("Home", "home"), ("Payments", "pay"), ("People", "people"), ("Contests", "contests"),
-                               ("Ambassadors and clubs", "codes"), ("Lists and settings", "more")]:
+                               ("Ambassadors", "codes"), ("Settings", "more")]:
                 tab(name)
                 if file == "codes":
                     page.locator("[data-code=ASCE-R] >> text=Show list").click() if page.locator("[data-code=ASCE-R] >> text=Show list").count() else None
@@ -703,9 +717,10 @@ with sync_playwright() as p:
     switch("admin@x.com")
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
-    tab("Lists and settings")
-    page.click("[data-menu=access] >> text=Manage access")
+    tab("Settings")
+    open_access()
     for email, role in [("vol@x.com", "volunteer"), ("desk@x.com", "helpdesk")]:
+        add_person()
         page.fill("[name=email]", email)
         page.select_option("[name=role]", role)
         page.click("text=Give access")
@@ -806,14 +821,17 @@ with sync_playwright() as p:
     switch("admin@x.com")
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
-    tab("Lists and settings")
-    page.click("[data-menu=access] >> text=Manage access")
+    tab("Settings")
+    open_access()
     for email, role in [("td@x.com", "truss_desk"), ("ts@x.com", "truss_station")]:
+        add_person()
         page.fill("[name=email]", email)
         page.select_option("[name=role]", role)
         page.click("text=Give access")
         check("admin gives the role " + role, see(email))
-    tab("Truss")
+    tab("Contests")
+    page.click(".crow[data-card=truss]")
+    page.click(".chip:has-text('Test queue')")
     page.select_option("select[aria-label='Truss contest']", "truss")
     page.click("text=Use this contest")
     page.click("button:has-text('Give truss IDs')")
@@ -917,7 +935,7 @@ with sync_playwright() as p:
     switch("admin@x.com")
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
-    tab("Truss")
+    page.evaluate("() => { history.pushState({}, '', '#/organiser/truss'); window.dispatchEvent(new Event('popstate')); }")   # the old address
     page.wait_for_selector(".lanes")
     page.click(".lane >> nth=4 >> button.tchip >> nth=0")
     page.select_option("select[aria-label='Station to move to']", "6")
@@ -987,6 +1005,10 @@ with sync_playwright() as p:
     page.goto(SITE + "#/manage/entry/%d" % entry_id)
     page.reload()
     page.wait_for_selector("#history .hx-row")
+    for _ in range(5):   # a truss that moved around a lot has more than one page
+        if page.locator("#history >> text=Show more").count():
+            page.click("#history >> text=Show more")
+            page.wait_for_timeout(400)
     check("an entry has its history", see("Payment confirmed", "#history") or see("Registered team", "#history"))
 
     check("nothing has been reported as an error by normal use", sql("select count(*) from app.errors where title not like '%could not%' and title not like '%did not go%'")[0] == 0)
@@ -1058,6 +1080,109 @@ with sync_playwright() as p:
     page.wait_for_selector("text=Run database/17-history-errors.sql")
     check("before file 17 is run the screen says so", True)
     sql("alter function public.not_there_yet rename to admin_history")
+
+    # The real contests and the ambassador call: a launch day, with 18-ambassador-call.sql as the organiser runs it.
+    with psycopg.connect(dbname=DB, autocommit=True) as c:
+        c.execute("truncate app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
+        c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
+        c.execute("delete from app.notices")
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql")], check=True, capture_output=True)
+    sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
+    page.evaluate("localStorage.clear()")
+    page.set_viewport_size({"width": 360, "height": 740})
+    shots = os.environ.get("SHOTS")
+    def snap(name):
+        if shots:
+            page.wait_for_timeout(300)
+            page.screenshot(path="/tmp/call-%s.png" % name, full_page=True)
+        check("no sideways scroll: " + name, page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    page.goto(SITE)
+    page.wait_for_selector(".hero >> text=Become a campus ambassador")
+    check("the home page has the call and no made-up dates", "Apply as a campus ambassador" in page.inner_text(".keydates") and "TBA" in page.inner_text(".keydates") and page.locator(".keydates > div").count() == 3)
+    snap("home")
+    page.click("#tabs >> text=Contests")
+    check("eight contests, all TBA, with no fee", page.locator(".ccard").count() == 8 and page.locator(".ccard .status.tba").count() == 8 and "৳" not in page.inner_text("#contests-box"))
+    snap("contests")
+    page.click("[data-contest=truss]")
+    text = page.inner_text("#app")
+    check("a TBA contest shows its rule, its clashes and no form", "at all times" in text and "At the same time" in text and "Poster Paradox" in text and "Details coming soon" in text and page.locator("form").count() == 0)
+    snap("truss")
+    page.goto(SITE + "#/ambassador")
+    page.reload()
+    page.click("text=Sign in to apply")
+    sign_in("cv@x.com")
+    page.wait_for_selector("text=Make my ID >> nth=0")
+    check("back from Google it returns to the call", page.evaluate("location.hash") == "#/ambassador")
+    page.click("#app >> text=Make my ID")
+    make_profile("Nusrat Jahan", "01711000999", "777")
+    page.click(".call")
+    page.select_option("[name=year]", "3rd")
+    page.fill("[name=why]", "I can visit every class.")
+    snap("apply")
+    page.click("text=Continue to CV")
+    check("an application is saved", see("counts only after") and sql("select year from app.applications")[0] == "3rd")
+    snap("applied")
+
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    tab("Contests")
+    page.wait_for_selector(".crow")
+    snap("admin-contests")
+    page.click(".crow[data-card=truss]")
+    check("a TBA contest cannot be opened by mistake", page.locator("button:text-is('Reopen')").count() == 0)
+    page.click(".chip:has-text('Test queue')")
+    check("the queue is inside House of Trusses", see("Set up"))
+    snap("admin-truss")
+    page.click("button:text-is('All contests')")
+    page.click(".crow[data-card=poster-paradox]")
+    check("and in no other contest", page.locator(".chip:has-text('Test queue')").count() == 0)
+    page.click(".chip:has-text('Google Form')")
+    page.fill("[name=form_url]", "https://docs.google.com/forms/d/e/p/viewform?entry.1=CELID")
+    page.click("text=Save link")
+    page.wait_for_function("() => document.querySelector('#toast').textContent === 'Form link saved'")
+    check("a contest's form link is saved", sql("select form_url from app.submissions where contest_id = 'poster-paradox'")[0].endswith("CELID"))
+    tab("Ambassadors")
+    page.fill("[name=form_url]", "https://docs.google.com/forms/d/e/cv/viewform?entry.1=CELID")
+    page.click("text=Save link")
+    check("the CV form link is saved", bool(page.wait_for_function("() => document.querySelector('.formbox [role=status]').textContent.includes('works')")) and sql("select form_url from app.call_setup")[0].endswith("CELID"))
+    page.click(".applicant >> button:text-is('Select')")
+    page.wait_for_selector(".applicant .status.verified")
+    check("an applicant is selected", sql("select choice from app.applications")[0] == "yes")
+    snap("admin-applications")
+    tab("Settings")
+    open_access()
+    snap("admin-access")
+
+    switch("cv@x.com")
+    page.click(".call")
+    href = page.get_attribute("a.button:has-text('Submit your CV')", "href")
+    check("the CV button has the person's ID", re.search(r"entry\.1=CEL-\d{5}$", href) is not None)
+    sql("update app.call_setup set closes_at = now() - interval '1 minute'")
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.click("#tab-organiser")
+    tab("Ambassadors")
+    page.click("text=Publish the results")
+    page.click("text=Press again to publish")
+    check("the results are published", see("Results are published") and sql("select code from app.ambassadors")[0] == "NUSRAT-BUET")
+    page.goto(SITE + "#/organiser/more/history")
+    page.reload()
+    page.wait_for_selector(".hx-row")
+    check("history says it in words", "Published the ambassador results" in page.inner_text("#history") and "Applied as campus ambassador" in page.inner_text("#history"))
+    switch("cv@x.com")
+    page.click(".call")
+    check("the person is told", see("You are selected as a campus ambassador"))
+    snap("selected")
+    page.click("#tabs >> text=Schedule")
+    snap("schedule")
+    page.click(".chip:has-text('Buses')")
+    snap("buses")
+    page.set_viewport_size({"width": 1200, "height": 850})
+    page.click("#menu >> text=Schedule")
+    snap("buses-wide")
+    page.click("#menu >> text=Contests")
+    snap("contests-wide")
 
     page.goto(SITE + "?demo")
     page.click("#tab-participant")

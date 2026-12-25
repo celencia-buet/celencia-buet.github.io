@@ -96,6 +96,7 @@
     // A closed contest takes no new registrations. Existing ones are untouched.
     api.setContestOpen = function (segId, open) {
       if (api.segment(segId).type === "removed") return C.result.message("Unknown contest.");
+      if (open && api.segment(segId).tba) return C.result.message("Add this contest's details first. It is still TBA.");
       state.closed = state.closed || {};
       state.closed[segId] = !open;
       return done();

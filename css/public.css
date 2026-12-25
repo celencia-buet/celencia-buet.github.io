@@ -1,0 +1,43 @@
+/* The public pages for the event: the ambassador call, TBA contests, the schedule and the buses. */
+.status.tba { background: #e8e6f1; color: #474d63; }
+
+/* The wide card for the call, on Contests and My pass */
+button.call { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 28px; align-items: center; width: 100%; text-align: left;
+  background: var(--hero); color: #fff; border: 0; border-radius: 16px; padding: 26px 28px; margin: 0 0 34px; font-weight: 400; }
+.passpage button.call { margin: 0; }
+.call .cname { display: block; font: 800 30px/1.12 var(--display); margin: 10px 0 6px; }
+.call .sub { color: var(--on-ink-muted); }
+.call .cta { background: #fff; color: var(--ink); border-radius: 8px; padding: 12px 22px; font-weight: 700; white-space: nowrap; text-align: center; }
+.callfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.callfacts li { border-top: 3px solid var(--cobalt); padding-top: 10px; }
+.callfacts b { display: block; }
+.contest-page .sheet > .status + h1.title { margin-top: 10px; }
+.callform form { max-width: 560px; }
+.callform .fine { max-width: 560px; }
+.callform dd { white-space: pre-wrap; }
+.contest-page .sheet > ul { padding-left: 20px; }
+.contest-page .sheet > ul.callfacts { padding-left: 0; }
+
+/* Schedule */
+.day > div.special { background: #eeeafb; margin: 0 -24px; padding-left: 24px; padding-right: 24px; }
+.daycol { flex: 999 1 480px; min-width: 0; }
+.day .time { flex-basis: 118px; font-size: 17px; }
+.stopbox { max-width: 420px; }
+.buses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; align-items: start; }
+.bus { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.bus h3 { font-weight: 800; font-size: 22px; }
+.bus ol { list-style: none; margin: 14px 0 0; padding: 0; }
+.bus li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 6px 0 6px 24px; }
+.bus li::before { content: ""; position: absolute; left: 4px; top: 13px; width: 10px; height: 10px; box-sizing: content-box; border-radius: 50%; background: #fff;
+  border: 3px solid var(--cobalt); z-index: 1; }
+.bus li::after { content: ""; position: absolute; left: 11px; top: 18px; bottom: -18px; width: 2px; background: #bdb3e6; }
+.bus li:last-child { font-weight: 700; }
+.bus li:last-child::before { background: var(--cobalt); }
+.bus li:last-child::after { display: none; }
+.bus li b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bus li.hit { background: #fff1c2; border-radius: 6px; }
+
+@media (max-width: 760px) {
+  button.call { grid-template-columns: minmax(0, 1fr); padding: 22px 20px; }
+  .call .cname { font-size: 26px; }
+}

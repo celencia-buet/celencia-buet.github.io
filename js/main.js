@@ -14,27 +14,33 @@
     editingAnswers: false,
     manage: null,    // organiser fixing something: { type: "entry" | "person", id }
     tab: "home",     // organiser section
-    sub: ""          // part of "Lists and settings" that is open: lists, universities, access, teams, history or errors
+    next: null,      // where to go after signing in, if not to the pass
+    sub: ""          // what is open inside a section: a part of "Settings", or a contest ("<id>" or "<id>/day" or "<id>/form")
   };
   // Every screen has an address, so the phone's back button works:
-  // #/  #/contests  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
+  // #/  #/contests  #/ambassador (the call)  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/contests/<id>/<part>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
   // Truss contest: #/truss/desk  #/truss/station  #/board (the big screen, open to anyone)
   function readAddress() {
     var hash = location.hash;
     var contest = hash.match(/^#\/contest\/(.+)$/);
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
-    var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|truss|codes|notices|more)$/);
-    var page = hash.match(/^#\/(contests|schedule|notices|signin|pass)$/);
-    var part = hash.match(/^#\/organiser\/more\/(lists|universities|access|teams|history|errors)$/);
-    session.tab = part ? "more" : tab ? tab[1] : "home";
-    session.sub = part ? part[1] : "";
+    var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|codes|more)$/);
+    var page = hash.match(/^#\/(contests|ambassador|schedule|notices|signin|pass)$/);
+    var part = hash.match(/^#\/organiser\/(more)\/(lists|universities|access|teams|history|errors|notices)$/) ||
+      hash.match(/^#\/organiser\/(contests)\/([A-Za-z0-9_-]+(?:\/(?:day|form))?)$/);
+    // Two sections that moved: the truss queues are inside their contest, notices are in Settings.
+    if (hash === "#/organiser/truss") part = [hash, "contests", "@queue/day"];
+    if (hash === "#/organiser/notices") part = [hash, "more", "notices"];
+    session.tab = part ? part[1] : tab ? tab[1] : "home";
+    session.sub = part ? part[2] : "";
     var truss = hash.match(/^#\/truss\/(desk|station)$/);
     session.view = truss ? truss[1] : hash === "#/board" ? "board"
       : hash === "#/receive" ? "receive" : /^#\/(organiser|manage)/.test(hash) ? "organiser" : "participant";
     session.page = contest ? "contest" : page ? page[1] : "home";
     session.contest = contest ? decodeURIComponent(contest[1]) : null;
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
-    session.editing = session.editingAnswers = false;
+    session.editing = session.editingAnswers = session.editingCall = false;
+    if (!/^(signin|pass)$/.test(session.page)) session.next = null;
   }
   // Truss roles have one screen each. The header button takes them there.
   // The top button names the person's job. "Organiser" is kept free for a future look-only role.
@@ -148,11 +154,11 @@
     var user = app.store.findUserByEmail(email);
     session.me = user ? user.id : null;
     session.newEmail = user ? null : C.text.email(email);
-    app.go("#/pass", true);
+    app.go(user && session.next || "#/pass", true);
   };
   // Google takes the person away from the site and back to its front page, so remember to open their pass then.
   app.signInGoogle = function () {
-    if (session.view === "participant") try { sessionStorage.setItem("celencia-after-signin", "1"); } catch (e) { /* storage blocked */ }
+    if (session.view === "participant") try { sessionStorage.setItem("celencia-after-signin", session.next || "#/pass"); } catch (e) { /* storage blocked */ }
     return app.store.signIn();
   };
   // The only way to change screen. `replace` swaps the current history entry instead of adding one.
@@ -244,7 +250,8 @@
     readAddress();
     app.render();
     app.store.start().then(function () {
-      if (/X/.test(CONFIG.payTo)) {
+      // Only a problem once people can register and pay.
+      if (/X/.test(CONFIG.payTo) && CONFIG.segments.some(function (x) { return x.open && !x.tba; })) {
         strip.hidden = false;
         strip.textContent = "Test version. Do not send money.";
       }
@@ -253,10 +260,10 @@
         C.ui.toast("Sign-in failed: " + reason);
         C.report("Sign in with Google failed", "Sign-in failed: " + reason, { message: reason });
       }
-      var fresh = false;   // just back from Google
-      try { fresh = sessionStorage.getItem("celencia-after-signin") === "1"; sessionStorage.removeItem("celencia-after-signin"); } catch (e) { /* storage blocked */ }
+      var fresh = "";   // just back from Google: where to go
+      try { fresh = sessionStorage.getItem("celencia-after-signin") || ""; sessionStorage.removeItem("celencia-after-signin"); } catch (e) { /* storage blocked */ }
       if (fresh && app.store.email && session.view === "participant" && session.page === "home") {
-        try { history.replaceState({ inApp: false }, "", "#/pass"); } catch (e) { /* address not updated */ }
+        try { history.replaceState({ inApp: false }, "", fresh === "#/ambassador" ? fresh : "#/pass"); } catch (e) { /* address not updated */ }
         readAddress();
       }
       listen();

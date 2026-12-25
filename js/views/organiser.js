@@ -47,8 +47,7 @@
 
   var TABS = [["home", "Home", "organiserHome"], ["pay", "Payments", "organiserPayments"],
     ["people", "People", "organiserPeople"], ["contests", "Contests", "organiserContests"],
-    ["receive", "Receiving", "organiserReceiving"], ["truss", "Truss", "organiserTruss"],
-    ["codes", "Ambassadors and clubs", "ambassadors"], ["notices", "Notices", "organiserNotices"], ["more", "Lists and settings", "organiserLists"]];
+    ["receive", "Receiving", "organiserReceiving"], ["codes", "Ambassadors", "organiserAmbassadors"], ["more", "Settings", "organiserLists"]];
 
   // On a phone the sections are one row that slides sideways. Bring the open section into view (or stay
   // where the row was slid to, if the section has not changed) and fade whichever edge has more beyond it.

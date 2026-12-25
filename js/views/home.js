@@ -29,8 +29,10 @@
     return event ? Math.max(0, Math.round((utc(event) - utc(today)) / 86400000)) : null;
   }
 
-  // The dates people plan around, oldest first. A date that is not set is left out.
-  function keyDates(config) {
+  // The dates people plan around, oldest first. A date that is not set is left out, but while contests are
+  // still TBA, so is the opening of their registration.
+  function keyDates(app) {
+    var config = app.config;
     var event = parts(config.eventDay);
     var year = event ? event.y : new Date().getFullYear();
     var window = /^(\d{1,2} [A-Za-z]+) to (\d{1,2} [A-Za-z]+ \d{4})$/.exec(config.registrationWindow || "");   // the offline demo
@@ -40,9 +42,14 @@
       [parts(config.editAnswersUntil), "Last day to edit answers and send files"],
       [event, "Event day"]
     ].filter(function (x) { return x[0]; });
-    return list.sort(function (a, b) { return utc(a[0]) - utc(b[0]); }).map(function (x) {
+    list = list.sort(function (a, b) { return utc(a[0]) - utc(b[0]); }).map(function (x) {
       return { date: x[0].d + " " + MONTHS[x[0].m], what: x[1], event: x[1] === "Event day" };
     });
+    if (!config.opens && config.segments.length && config.segments.every(function (s) { return s.tba; }))
+      list.unshift({ date: "TBA", what: "Contest registration opens" });
+    var call = app.store.callState();
+    if (call === "soon" || call === "open") list.unshift({ date: app.store.callDates().range, what: "Apply as a campus ambassador" });
+    return list;
   }
 
   var WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -51,7 +58,7 @@
   function tagline(cfg) {
     var n = cfg.segments.length, event = parts(cfg.eventDay);
     var day = event ? DAYS[new Date(utc(event)).getUTCDay()] + " " : "";
-    return (n ? (WORDS[n] || n) + (n === 1 ? " contest" : " contests") + ", one day, one ID. " : "") + day + cfg.eventDay + " at BUET.";
+    return (n ? (WORDS[n] || n) + (n === 1 ? " contest" : " contests") + ", one ID. " : "") + day + cfg.eventDay + " at BUET.";
   }
 
   function hero(app) {
@@ -60,11 +67,12 @@
     var go = function () { app.go(s.me || s.newEmail ? "#/pass" : "#/signin"); };
     return h("section", { class: "hero" },
       h("div", { class: "hero-text" },
-        h("p", { class: "eyebrow" }, "National inter-university competition" + (site.department ? " by " + site.department + ", BUET" : ", hosted by BUET")),
+        h("p", { class: "eyebrow" }, "National civil engineering fest" + (site.department ? " by the " + site.department + ", BUET" : ", hosted by BUET")),
         h("h2", { class: "big" }, "CELENCIA", h("br"), "2.0"),
         h("p", { class: "lead" }, tagline(cfg)),
         h("div", { class: "row" },
-          C.ui.button(s.me ? "Open my pass" : s.newEmail ? "Make my ID" : "Get your Celencia ID", go, "light"),
+          app.store.callState() === "open" ? C.ui.button("Become a campus ambassador", function () { app.go("#/ambassador"); }, "light")
+            : C.ui.button(s.me ? "Open my pass" : s.newEmail ? "Make my ID" : "Get your Celencia ID", go, "light"),
           C.ui.button("See the contests", function () { app.go("#/contests"); }, "ghost"))),
       h("div", { class: "idcard-wrap" }, h("div", { class: "idcard" },
         h("div", { class: "slot" }),
@@ -81,13 +89,15 @@
   }
 
   function dates(app) {
-    var list = keyDates(app.config);
+    var list = keyDates(app);
     if (!list.length) return null;
     return h("section", null, h("h2", null, "Dates to remember"),
       h("div", { class: "keydates" }, list.map(function (d) {
         return h("div", { class: d.event ? "event" : null }, h("b", null, d.date), h("span", null, d.what));
       })),
-      C.ui.button("Full schedule and venue", function () { app.go("#/schedule"); }, "quiet"));
+      h("div", { class: "row" },
+        C.ui.button("Full schedule and venue", function () { app.session.sched = "day"; app.go("#/schedule"); }, "quiet"),
+        ((app.config.site || {}).buses || []).length ? C.ui.button("Bus routes", function () { app.session.sched = "bus"; app.go("#/schedule"); }, "quiet") : null));
   }
 
   // Each is a name, or { name, logo, url }.

@@ -70,6 +70,7 @@
       safe("what needs doing", function () { return alerts(app); }),
       safe("participant pass", function () { return pass(app, u); }),
       safe("truss card", function () { return C.views.trussCard(app, u); }),   // contest cards sit under the pass
+      safe("ambassador call", function () { return C.views.callCard(app); }),
       safe("choose contests", function () { return nudge(app); }),
       h("div", { class: code ? "passlower" : "passlower alone" }, details, code));
   };

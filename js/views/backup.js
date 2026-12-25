@@ -1,4 +1,4 @@
-// Organiser: the full backup button (card under Lists and settings) and the reminder on Home.
+// Organiser: the full backup button (card under Settings) and the reminder on Home.
 // The file is rebuilt into a database with tools/restore.html.
 (function (C) {
   "use strict";

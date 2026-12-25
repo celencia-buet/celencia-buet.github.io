@@ -29,7 +29,7 @@ select t.ok((select string_agg(proname, ',' order by proname) from pg_proc
   where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')) = 'public_info,report_error,truss_board',
   'visitors can run public_info and the big screen, report an error, and nothing else');
 select t.ok((select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-  and has_function_privilege('authenticated', oid, 'execute')) = 69, 'signed-in people get exactly the 69 website functions');
+  and has_function_privilege('authenticated', oid, 'execute')) = 77, 'signed-in people get exactly the 77 website functions');
 
 -- not signed in
 set role anon; select t.as(null);
@@ -542,7 +542,7 @@ select t.as('admin@x.com');
 select admin_truss_set('{"paused":false}');
 select t.ok(jsonb_array_length(truss_board() -> 'results') = 2, 'and come back');
 select t.ok(not truss_board()::text like '%Truss Person%', 'the big screen shows no person''s name');
-select t.ok(admin_backup() ->> 'schema' = '15' and jsonb_array_length(admin_backup() #> '{tables,trusses}') = 6, 'the backup holds the trusses');
+select t.ok(admin_backup() ->> 'schema' = '18' and jsonb_array_length(admin_backup() #> '{tables,trusses}') = 6, 'the backup holds the trusses');
 reset role;
 select t.ok((select count(*) from app.audit_log where what = 'trusses' and who = 'ts@x.com') >= 3, 'history shows who entered results');
 drop table t.tr;

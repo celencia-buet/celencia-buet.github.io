@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 dropdb --if-exists celenica_test
 createdb celenica_test
-for f in fake-supabase.sql ../1-setup.sql ../2-placeholder-data.sql ../4-random-ids.sql ../5-reference-codes.sql ../6-submissions.sql ../7-universities.sql ../8-ambassadors.sql ../9-clubs.sql ../9-clubs.sql ../10-backup.sql ../10-backup.sql ../11-event-name.sql ../11-event-name.sql ../12-notices.sql ../12-notices.sql old-notices.sql ../13-notice-details.sql ../13-notice-details.sql ../14-receiving.sql ../14-receiving.sql ../15-truss.sql ../15-truss.sql ../16-registration-checks.sql ../16-registration-checks.sql ../17-history-errors.sql ../17-history-errors.sql tests.sql; do
+for f in fake-supabase.sql ../1-setup.sql ../2-placeholder-data.sql ../4-random-ids.sql ../5-reference-codes.sql ../6-submissions.sql ../7-universities.sql ../8-ambassadors.sql ../9-clubs.sql ../9-clubs.sql ../10-backup.sql ../10-backup.sql ../11-event-name.sql ../11-event-name.sql ../12-notices.sql ../12-notices.sql old-notices.sql ../13-notice-details.sql ../13-notice-details.sql ../14-receiving.sql ../14-receiving.sql ../15-truss.sql ../15-truss.sql ../16-registration-checks.sql ../16-registration-checks.sql ../17-history-errors.sql ../17-history-errors.sql ../18-ambassador-call.sql ../18-ambassador-call.sql demo-contests.sql tests.sql tests-call.sql; do
   psql -q -v ON_ERROR_STOP=1 -d celenica_test -f "$f"
 done
 node restore-test.js

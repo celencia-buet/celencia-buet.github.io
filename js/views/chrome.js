@@ -20,13 +20,14 @@
     }));
   }
 
-  // Facebook is a link once its address is set in config.js, and a reminder until then.
+  // The email and the Facebook link show once they are set in config.js.
   function footer(app) {
     var h = C.ui.h, site = app.config.site || {};
-    var mail = site.contactEmail ? (C.text.isEmail(site.contactEmail)
+    var set = function (v) { return v && v.charAt(0) !== "["; };   // a part still in brackets is not ready to show
+    var mail = set(site.contactEmail) ? (C.text.isEmail(site.contactEmail)
       ? h("a", { href: "mailto:" + site.contactEmail }, site.contactEmail) : site.contactEmail) : null;
     var fb = site.facebookUrl && /^https:\/\//.test(site.facebookUrl)
-      ? h("a", { href: site.facebookUrl, target: "_blank", rel: "noopener" }, "Facebook page") : "[Facebook page]";
+      ? h("a", { href: site.facebookUrl, target: "_blank", rel: "noopener" }, "Facebook page") : null;
     return h("div", { class: "in" },
       h("div", null, h("div", { class: "name" }, "CELENCIA 2.0"), (site.department ? site.department + ", " : "") + "BUET"),
       h("div", null, mail ? ["Questions: ", mail, h("br")] : null, fb),
@@ -78,7 +79,7 @@
   C.views.chrome = function (app) {
     var s = app.session, organising = s.view === "organiser";
     if (/^(receive|desk|station|board)$/.test(s.view)) return;   // those pages hide the header and footer
-    var here = organising ? null : s.page === "contest" ? "contests" : s.page;
+    var here = organising ? null : s.page === "contest" || s.page === "ambassador" ? "contests" : s.page;
     var waiting = false;
     try { waiting = C.views.todo(app).length > 0; }
     catch (e) { console.error(e); }   // a missing dot must not take the menu with it

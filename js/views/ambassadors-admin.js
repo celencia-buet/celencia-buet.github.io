@@ -1,4 +1,4 @@
-// Organiser, "Ambassadors and clubs": give out codes, watch the counters, see who is owed money back.
+// Organiser, "Ambassadors", the codes of ambassadors and clubs: give out codes, watch the counters, see who is owed money back.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -87,6 +87,18 @@
       at.editing === a.code ? editor(app, a) : null,
       at.open === a.code ? lines(app, a) : null);
   }
+
+  // The section: the applications while there is a call to look after, and the codes.
+  C.views.organiserAmbassadors = function (app) {
+    var h = C.ui.h, at = C.views.organiserState(app).codes, state = app.store.callState();
+    var d = app.store.callAdmin();
+    if (!state && !d) return C.views.ambassadors(app);
+    var part = at.part || (state === "open" || state === "review" ? "apply" : "codes");
+    var many = d && d.list.length;
+    return h("div", { class: "stack" },
+      C.ui.chips([["apply", "Applications" + (many ? " (" + many + ")" : "")], ["codes", "Codes"]], part, function (v) { at.part = v; app.render(); }),
+      part === "apply" ? C.ui.safe("applications", function () { return C.views.applications(app); }) : C.ui.safe("codes", function () { return C.views.ambassadors(app); }));
+  };
 
   C.views.ambassadors = function (app) {
     var h = C.ui.h, at = C.views.organiserState(app).codes, list = app.store.ambassadorList();

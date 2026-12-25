@@ -13,6 +13,7 @@
     config.eventName = s.event_name;
     config.idPrefix = s.id_prefix;
     config.payTo = s.pay_to;
+    config.registrationWindow = "";   // demo only: the real dates are below
     config.editAnswersUntil = dhakaDate(s.answers_editable_until);
     config.opens = s.registration_opens && new Date(s.registration_opens);
     config.closes = s.registration_closes && new Date(s.registration_closes);
@@ -22,9 +23,11 @@
       return { id: n.id, heading: n.heading || n.text || "", body: n.body || "", important: !!n.important, madeAt: n.made_at };
     });
     config.tokenPer = s.token_per || "entry";
+    config.call = info.call ? { opens: info.call.opens, closes: info.call.closes, published: !!info.call.published } : null;
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
-               open: c.open, seats: c.seat_limit, seatsTaken: c.seats_taken == null ? null : c.seats_taken, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields };
+               open: c.open, seats: c.seat_limit, seatsTaken: c.seats_taken == null ? null : c.seats_taken, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields,
+               tba: !!c.tba, tool: c.tool || null };
     });
   };
 
@@ -136,7 +139,13 @@
       if (which !== "organiser") {
         var kit = call("my_kit").catch(function () { return null; });   // missing before 14-receiving.sql
         var fresh = call("public_info").catch(function () { return null; });   // seats left, closing time
-        return Promise.all([call("my_page"), kit, fresh]).then(function (r) { if (r[2]) C.applyServerConfig(config, r[2]); state.myKit = r[1]; return fromMyPage(state, r[0]); });
+        var mine = config.call ? call("my_call").catch(function () { return null; }) : Promise.resolve(null);
+        return Promise.all([call("my_page"), kit, fresh, mine]).then(function (r) {
+          if (r[2]) C.applyServerConfig(config, r[2]);
+          state.myKit = r[1];
+          state.myCall = r[3];
+          return fromMyPage(state, r[0]);
+        });
       }
       if (store.role === "admin") {
         var queue = call("admin_new_universities").catch(function () { return []; });   // missing before 7-universities.sql
@@ -146,7 +155,12 @@
           .catch(function () { return null; });   // missing before 10-backup.sql
         var kits = store.loadKits().then(function () { return true; }, function () { return false; });   // missing before 14-receiving.sql
         var errors = call("admin_new_errors").catch(function () { return 0; });   // missing before 17-history-errors.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors]).then(function (r) {
+        var applied = call("admin_applications").catch(function () { return null; });   // missing before 18-ambassador-call.sql
+        var forms = call("admin_forms").catch(function () { return null; });
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms]).then(function (r) {
+          state.callAdmin = r[8] && { opens: r[8].setup.opens_at, closes: r[8].setup.closes_at, published: r[8].setup.published_at,
+            formUrl: r[8].setup.form_url || "", list: r[8].list };
+          state.forms = r[9];
           state.newErrors = r[7];
           state.hasKits = r[6];
           if (r[4]) C.applyServerConfig(config, r[4]);
@@ -188,7 +202,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (17-history-errors.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (18-ambassador-call.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(p) { return { method: p.method, sender: p.sender, trx_id: p.trxId }; }
@@ -257,10 +271,10 @@
     // Notices come with the public information. refreshPublic fetches it again quietly, and says if anything changed.
     store.notices = function () { return config.notices || []; };
     store.refreshPublic = function () {
-      var before = JSON.stringify([config.notices, config.segments]);
+      var shown = function () { return JSON.stringify([config.notices, config.segments, config.call]); }, before = shown();
       return call("public_info").then(function (info) {
         C.applyServerConfig(config, info);
-        return JSON.stringify([config.notices, config.segments]) !== before;
+        return shown() !== before;
       });
     };
     store.addNotice = function (heading, body, important) {
@@ -300,6 +314,34 @@
       return send("admin_truss_move", { truss: number, to_station: station, as_next: asNext });
     };
     store.trussShare = function (apply) { return send("admin_truss_share", { apply: apply }, function (moves) { return { moves: moves }; }); };
+
+    // The call for ambassadors (18-ambassador-call.sql).
+    store.myCall = function () {
+      var m = state.myCall;
+      return m ? { year: m.year, why: m.why, formUrl: m.form_url || "", result: m.result || null } : null;
+    };
+    store.applyAmbassador = function (me, d) { return change("apply_ambassador", { year: d.year || null, why: d.why || "" }); };
+    store.callAdmin = function () { return state.callAdmin || null; };
+    // Marking people is quick work on a long list, so only the marked one changes here, without reloading everything.
+    store.chooseApplicant = function (id, choice) {
+      return call("admin_choose", { member_id: id, choice: choice }).then(function () {
+        var a = state.callAdmin.list.find(function (x) { return x.id === id; });
+        if (a) a.choice = choice;
+        return C.result.ok();
+      }, missing);
+    };
+    store.publishCall = function (places) {
+      return change("admin_publish_call", { places: Number(places) || 0 }, function (n) { return { selected: n }; });
+    };
+    store.setCallDates = function (opens, closes) {
+      return change("admin_set_call", { changes: { opens: opens ? opens + "T00:00:00+06:00" : "", closes: closes ? closes + "T23:59:59+06:00" : "" } });
+    };
+    store.formUrl = function (key) {
+      return (key === "call" ? state.callAdmin && state.callAdmin.formUrl : (state.forms || {})[key]) || "";
+    };
+    store.setForm = function (key, url) {
+      return key === "call" ? change("admin_set_call", { changes: { form_url: url } }) : change("admin_set_form", { contest: key, form_url: url });
+    };
 
     store.ambassadorFor = function () { return state.myAmbassador || null; };
     // The counters are worked out from the loaded entries, so they follow a payment check at once.

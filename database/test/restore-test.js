@@ -30,7 +30,7 @@ ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admi
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
   "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
-  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql"];
+  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);
@@ -63,8 +63,19 @@ ok(psql(to, "select nextval(pg_get_serial_sequence('app.entries', 'id')) > max(i
 // queue places carry on after a restore, so a new arrival goes to the back
 ok(psql(to, "select nextval('app.truss_place') > coalesce(max(place), 0) from app.trusses;") === "t", "new arrivals join the back of the queues");
 
+// a backup taken before 18-ambassador-call.sql has no call and no contest marked TBA
+const before18 = JSON.parse(JSON.stringify(backup));
+before18.schema = 15;
+delete before18.tables.call_setup;
+delete before18.tables.applications;
+before18.tables.contests.forEach((r) => delete r.tba);
+emptyDatabase();
+restore.sql(before18).forEach((p) => psql(to, p));
+ok(psql(to, "select count(*) from app.call_setup where opens_at is null;") === "1" && psql(to, "select count(*) from app.applications;") === "0"
+  && psql(to, "select count(*) from app.contests where tba;") === "0", "a backup from before the ambassador call restores");
+
 // a backup taken before 15-truss.sql has no trusses
-const before15 = JSON.parse(JSON.stringify(backup));
+const before15 = JSON.parse(JSON.stringify(before18));
 before15.schema = 14;
 delete before15.tables.truss_setup;
 delete before15.tables.trusses;

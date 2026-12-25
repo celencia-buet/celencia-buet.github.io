@@ -1,4 +1,4 @@
-// Organiser, "Truss": set up the contest, give IDs, watch and change the queues, pause and correct results.
+// Organiser, the "Test queue" part of a contest's page: set up the contest, give IDs, watch and change the queues, pause and correct results.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -40,7 +40,12 @@
         h("p", null, "Which contest is the truss one? Its confirmed teams get the truss IDs."),
         h("div", { class: "row" }, select, C.ui.button("Use this contest", function () {
           if (!select.value) return C.ui.toast("Choose a contest.");
-          set({ contest: select.value }, "Truss contest set");
+          var id = select.value;
+          set({ contest: id }, "Truss contest set", function () {
+            // The site has to hear which contest it is before that contest's page can show the queues.
+            var open = function () { app.tab("contests", id + "/day"); };
+            if (app.live) app.store.refreshPublic().then(open, open); else open();
+          });
         }, "small")));
     }
 

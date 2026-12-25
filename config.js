@@ -1,9 +1,10 @@
-// Everything here is placeholder data for the demo. Edit freely, then reload the page.
+// The `site` part is the real text of the public pages. The rest is made-up data for the offline demo.
+// Edit freely, then reload the page.
 var CONFIG = {
   eventName: "CELENCIA 2.0",
-  registrationWindow: "1 January to 31 January 2027",
-  eventDay: "19 February 2027",
-  editAnswersUntil: "2027-02-05",   // last day people can change their contest answers (YYYY-MM-DD)
+  registrationWindow: "8 January to 22 January 2027",
+  eventDay: "29 January 2027",
+  editAnswersUntil: "2027-01-25",   // last day people can change their contest answers (YYYY-MM-DD)
   // Ambassador codes, demo only (the live site reads app.settings.token_per):
   // "entry" = every contest registration takes one place, "person" = one place covers all of a person's.
   tokenPer: "entry",
@@ -14,23 +15,72 @@ var CONFIG = {
     url: "https://iydxebqkuzlkdxdzghhn.supabase.co",
     key: "sb_publishable_x8vNq_MG4VGFFa-uFLDL2w_hNvXEfBD"
   },
-  // Text shown on the public pages. Replace the [bracketed] parts with the real ones, then push.
+  // The call for campus ambassadors, demo only (the live site reads app.call_setup). null hides it.
+  call: { opens: "2027-01-01T00:00:00+06:00", closes: "2027-01-07T23:59:59+06:00" },
+  // Text shown on the public pages. A part still in [brackets] stays hidden until it is replaced.
   site: {
-    department: "[Department]",          // "National inter-university competition by [Department], BUET", and the footer
+    department: "Department of Civil Engineering",   // the home page and the footer
     contactEmail: "[contact email]",     // footer: Questions
     facebookUrl: "",                     // footer: the link to your Facebook page, like https://www.facebook.com/yourpage
     // Sponsors and partners: a name, or { name: "...", logo: "https://.../logo.png", url: "https://..." }. Empty list hides the section.
-    sponsors: ["Title sponsor", "Sponsor", "Sponsor", "Partner club"],
+    sponsors: [],
     faqs: [
       ["Who can take part?", "University students from anywhere in the country."],
-      ["Can I join more than one contest?", "Yes. You keep one ID for all of them."],
+      ["Can I join more than one contest?", "Yes. You keep one ID for all of them. Check the schedule first, because some run at the same time."],
       ["How do I pay?", "Send the fee by bKash or Nagad, then enter your number and transaction ID."]
     ],
-    // The Schedule page lists the contests by time. These are added before and after them.
-    daybefore: [{ time: "TBA", name: "Gates open and check in", venue: "" }],
-    dayafter: [{ time: "TBA", name: "Prize giving", venue: "" }],
-    venue: { name: "BUET, Dhaka", detail: "[Building and gate]", mapImage: "", mapUrl: "https://www.google.com/maps/search/?api=1&query=BUET+Dhaka",
-             bring: "Bring your student ID card." }
+    // The Schedule page. Each row: time, what, where. `special: true` tints the row.
+    day: [
+      { time: "7:30 AM", name: "Registration and breakfast", where: "Auditorium Complex, until 8:45 AM" },
+      { time: "9:00 AM", name: "Panel: Civil Engineering in the Age of AI", where: "Central Auditorium, until 10:30 AM", special: true },
+      { time: "10:45 AM", name: "Mechanics Mayhem", where: "CE Building, until 11:15 AM" },
+      { time: "10:45 AM", name: "House of Trusses", where: "Auditorium Complex, until 1:00 PM" },
+      { time: "10:45 AM", name: "Poster Paradox", where: "CE Building, until 1:00 PM" },
+      { time: "11:30 AM", name: "Draft It!", where: "CE Building, until 12:25 PM" },
+      { time: "1:00 PM", name: "Lunch and Jummah prayer", where: "Until 2:30 PM" },
+      { time: "2:30 PM", name: "Brainy Blitz, preliminary", where: "CE Building, until 2:50 PM" },
+      { time: "2:30 PM", name: "House of Trusses continues", where: "Auditorium Complex, until 4:00 PM" },
+      { time: "2:30 PM", name: "Eco-Concrete and Paper Tower Challenge", where: "CE Building, until 4:00 PM" },
+      { time: "4:00 PM", name: "Brainy Blitz, final", where: "Auditorium Complex, until 4:40 PM" },
+      { time: "4:45 PM", name: "Seminar: AI Fluency for Future Engineers", where: "Mark Anupom Mollick, Central Auditorium, until 5:30 PM", special: true },
+      { time: "5:30 PM", name: "Maghrib prayer break", where: "Until 6:00 PM" },
+      { time: "6:00 PM", name: "Closing and prize giving", where: "Central Auditorium, until 7:00 PM" }
+    ],
+    dayNote: "CE Building is the Dr. Jamilur Reza Choudhury CE Building. ResilAIence: The AI Datathon runs online.",
+    festival: [
+      { time: "11 Jan", name: "Rally, teachers' engagement and inauguration", where: "Monday, 12:30 PM to 2:30 PM" },
+      { time: "12 to 20 Jan", name: "Sports and indoor games", where: "Whole day, Intra Civil" },
+      { time: "14 Jan", name: "Treasure Hunt", where: "Thursday, time TBA" },
+      { time: "21 Jan", name: "Sports finals and prize giving", where: "Thursday, 4:00 PM to 6:00 PM" },
+      { time: "23 Jan", name: "Flash Mob and Colour Fest", where: "Saturday, time TBA" },
+      { time: "29 Jan", name: "Inter-University competitions and prize giving", where: "Friday, 7:30 AM to 7:00 PM", special: true },
+      { time: "4 Feb", name: "Cultural Night and guest band concert", where: "Thursday, time TBA" },
+      { time: "5 Feb", name: "Cultural programme (reserve) and Grand Dinner", where: "Friday, time TBA" }
+    ],
+    // Buses to BUET on the event day. Each stop: its name and time. `contact` (a name and number) shows under the route.
+    busNote: "Buses to BUET on the morning of 29 January. Bring your university ID card and be at the stop on time.",
+    buses: [
+      { name: "Route 1", stops: [["College Gate", "6:00 AM"], ["Station Road", "6:05 AM"], ["Tongi Bazar", "6:10 AM"],
+        ["Abdullahpur", "6:15 AM"], ["Uttara House Building", "6:20 AM"], ["Azampur", "6:25 AM"],
+        ["Shaheen College", "6:40 AM"], ["Old Airport (PNSC)", "6:45 AM"], ["Elenbari", "6:48 AM"],
+        ["Awlad Hossain Market", "6:50 AM"], ["Farmgate", "6:55 AM"]] },
+      { name: "Route 2", stops: [["Shanarpar", "6:30 AM"], ["Signboard", "6:32 AM"], ["Saddam Market", "6:34 AM"],
+        ["Matuail Medical", "6:36 AM"], ["Rayerbagh", "6:38 AM"], ["Shanir Akhra", "6:40 AM"],
+        ["Kajla", "6:42 AM"], ["Jatrabari", "6:44 AM"], ["Ittefaq Mor", "6:46 AM"], ["Arambagh", "6:50 AM"]] },
+      { name: "Route 3", stops: [["Notunbazar", "6:20 AM"], ["Uttar Badda", "6:25 AM"], ["Moddho Badda", "6:30 AM"],
+        ["Merul Badda", "6:33 AM"], ["Rampura TV Gate", "6:38 AM"], ["Rampura Bazar", "6:42 AM"],
+        ["Abul Hotel", "6:45 AM"], ["Malibagh Railgate", "6:48 AM"], ["Khilgaon Police Fari", "6:50 AM"],
+        ["Santinagar Mor", "6:55 AM"]] },
+      { name: "Route 4", stops: [["Mirpur-10", "6:20 AM"], ["Mirpur-2 (Mirpur Thana)", "6:23 AM"], ["Mirpur-1 (Sony Hall)", "6:25 AM"],
+        ["Mirpur Chinese", "6:28 AM"], ["Ansar Camp", "6:30 AM"], ["Bangla College", "6:32 AM"],
+        ["Kallyanpur (near bus stop)", "6:36 AM"], ["Shyamoli Hall", "6:39 AM"], ["Shishumela", "6:42 AM"]] },
+      { name: "Route 5", stops: [["Mirpur-11.5", "6:15 AM"], ["Purobi Cinema Hall", "6:18 AM"], ["Mirpur 11", "6:20 AM"],
+        ["Kazipara", "6:30 AM"], ["Shewrapara", "6:35 AM"], ["Taltola", "6:40 AM"], ["Agargaon", "6:45 AM"]] },
+      { name: "Route 6, bus A", stops: [["IUT", "5:10 AM"], ["DUET", "5:45 AM"]] },
+      { name: "Route 6, bus B", stops: [["DUET", "5:45 AM"]] }
+    ],
+    venue: { name: "BUET, Dhaka", detail: "Registration is at the Auditorium Complex.", mapImage: "", mapUrl: "https://www.google.com/maps/search/?api=1&query=BUET+Dhaka",
+             bring: "Bring your university ID card." }
   },
   idPrefix: "CEL-",
   payTo: "01XXXXXXXXX",            // demo placeholder, not a real number
@@ -39,36 +89,36 @@ var CONFIG = {
   // maxMembers, date, venue, about, rules, and the extra questions asked at registration (fields).
   segments: [
     { id: "solo", name: "Solo Challenge", type: "solo", fee: 200, maxMembers: 1,
-      date: "19 February 2027, 10:00 AM", venue: "Demo room 101",
+      date: "29 January 2027, 10:00 AM", venue: "Demo room 101",
       about: "An individual problem solving round. Placeholder description for the demo.",
       rules: ["90 minutes", "No phones or outside help", "Bring your student ID card"],
       fields: [{ id: "year", label: "Year of study", required: true, options: ["1st", "2nd", "3rd", "4th"] }],
       // Shows "Submit your file" to a confirmed participant. CELID is replaced with their ID.
       // On the live site this comes from the table app.submissions instead.
-      submit: { url: "https://example.com/upload?id=CELID", closes: "2027-02-05T23:59:59+06:00" } },
+      submit: { url: "https://example.com/upload?id=CELID", closes: "2027-01-25T23:59:59+06:00" } },
     { id: "team", name: "Team Challenge", type: "team", fee: 500, maxMembers: 3,
-      date: "19 February 2027, 2:00 PM", venue: "Demo hall",
+      date: "29 January 2027, 2:00 PM", venue: "Demo hall",
       about: "Teams solve an open design problem and present it. Placeholder description for the demo.",
       rules: ["1 to 3 members", "Members may be from different universities", "5 minute presentation"],
       fields: [{ id: "idea", label: "Your idea in one line", placeholder: "Can be changed later", required: false }] },
     { id: "quiz", name: "Engineering Quiz", type: "solo", fee: 100, maxMembers: 1,
-      date: "19 February 2027, 11:30 AM", venue: "Demo room 102",
+      date: "29 January 2027, 11:30 AM", venue: "Demo room 102",
       about: "A written round followed by a stage round. Placeholder description for the demo.",
       rules: ["Top 8 reach the stage round", "No phones"],
       fields: [] },
     { id: "cad", name: "CAD Modelling", type: "solo", fee: 200, maxMembers: 1,
-      date: "19 February 2027, 9:30 AM", venue: "Demo computer lab",
+      date: "29 January 2027, 9:30 AM", venue: "Demo computer lab",
       about: "Model a given part against the clock. Placeholder description for the demo.",
       rules: ["2 hours", "Bring your own laptop with the software installed"],
       fields: [{ id: "software", label: "Software you will use", required: true,
                  options: ["SolidWorks", "Fusion 360", "AutoCAD", "Other"] }] },
     { id: "poster", name: "Poster Presentation", type: "team", fee: 300, maxMembers: 2,
-      date: "19 February 2027, 12:00 PM", venue: "Demo corridor",
+      date: "29 January 2027, 12:00 PM", venue: "Demo corridor",
       about: "Present your research or idea on one poster. Placeholder description for the demo.",
       rules: ["1 or 2 members", "A1 size poster, printed by the team"],
       fields: [{ id: "title", label: "Poster title", required: true }] },
     { id: "showcase", name: "Project Showcase", type: "team", fee: 500, maxMembers: 4,
-      date: "19 February 2027, 10:00 AM", venue: "Demo ground floor",
+      date: "29 January 2027, 10:00 AM", venue: "Demo ground floor",
       about: "Show a working project to the judges. Placeholder description for the demo.",
       rules: ["1 to 4 members", "Bring your own equipment"],
       fields: [{ id: "title", label: "Project title", required: true },

@@ -1,4 +1,4 @@
-// Organiser, "Lists and settings": downloads, T-shirt sizes, new universities, who has access, history, errors and the backup.
+// Organiser, "Settings": notices, downloads, T-shirt sizes, new universities, who has access, history, errors and the backup.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -54,8 +54,9 @@
     var review = open("universities", "Review", "quiet");
     review.disabled = !waiting;
     return h("div", { class: "menus" },
+      card("notices", "Notices", "Write a notice, or remove an old one. An important one is a yellow banner on every page.", open("notices", "Write a notice")),
       card("lists", "Lists and downloads", "Make a list for another organiser, participants CSV, money back list, T-shirt sizes.",
-        open("lists", "Make a list")),
+        open("lists", "Make a list", "quiet")),
       card("universities", "New universities" + (waiting ? " (" + waiting + ")" : ""),
         waiting ? "Add to the list or merge with an existing one." : "Nothing waiting. Names typed under Not listed appear here.",
         review),
@@ -77,6 +78,7 @@
           h("div", { class: "grid2" }, part("downloads", downloads), part("T-shirt", tshirts))];
       },
       universities: function () { return [part("new universities", C.views.newUniversities)]; },
+      notices: function () { return [part("notices", C.views.organiserNotices)]; },
       teams: function () { return [part("teams", smallTeams)]; },
       access: app.live ? function () { return [part("access list", C.views.staff)]; } : null,
       history: app.live ? function () { return [part("history", C.views.historyPage)]; } : null,
@@ -84,7 +86,7 @@
     };
     if (!parts[open]) return menu(app);
     return h("div", { class: "stack" },
-      C.ui.button(open === "teams" || open === "errors" ? "Back" : "Back to Lists and settings", function () { app.back("#/organiser/more"); }, "quiet small"),
+      C.ui.button(open === "teams" || open === "errors" ? "Back" : "Back to Settings", function () { app.back("#/organiser/more"); }, "quiet small"),
       parts[open]());
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

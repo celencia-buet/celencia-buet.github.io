@@ -1,5 +1,5 @@
 // The History screens, for the admin on the live site: one on each person and entry, and one for everything
-// (Lists and settings). The rows are app.audit_log, read by admin_history (17-history-errors.sql).
+// (Settings). The rows are app.audit_log, read by admin_history (17-history-errors.sql).
 // This file turns database rows into sentences. A new table or column that is logged shows up by itself in a
 // plain form ("Changed ..."); add it to TABLES below for a better sentence.
 (function (C) {
@@ -138,6 +138,19 @@
         put({ what: !r.old ? "Added " + (kind === "club" ? "a club" : "an ambassador") + " code" : !r.new ? "Removed a code" : "Code changed",
           about: a.code + ", " + (a.club || name(a.profile)), person: a.profile, diff: r.old && r.new ? diff(r.old, r.new, ["token_limit", "active", "club"]) : [] });
       },
+      applications: function (r) {
+        var a = r.new || r.old, x = { about: name(a.profile), person: a.profile };
+        if (!r.old) x.what = "Applied as campus ambassador";
+        else if (!r.new) x.what = "Ambassador application removed";
+        else if (r.old.choice !== r.new.choice) Object.assign(x, a.choice === "yes" ? { what: "Marked as selected for ambassador", tone: "yes" }
+          : a.choice === "no" ? { what: "Marked as not selected for ambassador", tone: "no" } : { what: "Ambassador choice cleared" });
+        else Object.assign(x, { what: "Ambassador application changed", diff: diff(r.old, r.new, ["year", "why"]) });
+        put(x);
+      },
+      call_setup: function (r) {
+        put({ what: r.old && r.new && !r.old.published_at && r.new.published_at ? "Published the ambassador results" : "Ambassador call changed", about: "",
+          diff: r.old && r.new ? diff(r.old, r.new, ["opens_at", "closes_at", "form_url"]) : [] });
+      },
       submissions: function (r) {
         var s = r.new || r.old;
         put({ what: !r.old ? "Added a file form" : !r.new ? "Removed a file form" : "File form changed", about: contestName(s.contest_id), diff: r.old && r.new ? diff(r.old, r.new) : [] });
@@ -245,7 +258,7 @@
   C.views.personHistory = function (app, u) { return section(app, { person: u.id }); };
   C.views.entryHistory = function (app, r) { return section(app, { entry: r.id }); };
 
-  // Lists and settings, "History": everything on the site, twenty changes a page.
+  // Settings, "History": everything on the site, twenty changes a page.
   C.views.historyPage = function (app) {
     var h = C.ui.h, at = app.session.history || (app.session.history = { kind: "", by: "", from: [null] });
     var box = h("div"), chips = h("div");

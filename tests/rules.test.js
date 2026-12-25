@@ -128,7 +128,7 @@ test("status per contest", () => {
 test("answers: only the registrant, only until the cutoff", () => {
   const { s, ids: [a, b] } = setup(2);
   const r = s.registerSolo(a, "cad", pay("TRX000001"), { software: "AutoCAD" }).reg;
-  const before = new Date("2027-02-05T23:00:00+06:00"), after = new Date("2027-02-06T00:30:00+06:00");
+  const before = new Date("2027-01-25T23:00:00+06:00"), after = new Date("2027-01-26T00:30:00+06:00");
   assert.ok(!s.updateAnswers(b, r.id, { software: "Other" }, before).ok);
   assert.ok(s.updateAnswers(a, r.id, { software: "" }, before).errors.info_software);
   assert.ok(s.updateAnswers(a, r.id, { software: "Other" }, before).ok);
@@ -414,4 +414,39 @@ test("receiving: the proposed split is even, keeps universities together and cut
   assert.strictEqual(C.receiving.stationOf(plan, "Unknown", "CEL-1"), null);
   const few = C.receiving.propose(people.slice(0, 3), 10);   // early on, with hardly anyone confirmed
   assert.deepStrictEqual(few.map((p) => [p.university, p.from]), [["BUET", 0]]);
+});
+
+test("the ambassador call: open between its dates, one application each, results only when published", () => {
+  const { s, ids: [a, b] } = setup(2);
+  const early = new Date("2026-12-31T23:59:00+06:00"), open = new Date("2027-01-07T23:00:00+06:00"), late = new Date("2027-01-08T00:01:00+06:00");
+  const answer = { year: "2nd", why: "I know every batch well" };
+  assert.deepEqual([early, open, late].map((t) => s.callState(t)), ["soon", "open", "review"]);
+  assert.equal(s.callDates().range, "1 to 7 Jan");
+  assert.ok(!s.applyAmbassador(a, answer, early).ok && !s.applyAmbassador(a, answer, late).ok);
+  assert.ok(s.applyAmbassador(a, { year: "", why: "Hi" }, open).errors.year && s.applyAmbassador(a, { year: "", why: "Hi" }, open).errors.why);
+  assert.ok(s.applyAmbassador(a, answer, open).ok && s.applyAmbassador(b, answer, open).ok);
+  assert.ok(s.applyAmbassador(a, { year: "3rd", why: answer.why }, open).ok);
+  assert.equal(s.callAdmin().list.length, 2);
+  assert.equal(s.myCall(a, open).year, "3rd");
+  assert.ok(s.chooseApplicant(a, "yes").ok);
+  assert.equal(s.myCall(a, late).result, null);
+  assert.ok(!s.publishCall(50, open).ok);
+  assert.equal(s.publishCall(50, late).selected, 1);
+  assert.deepEqual([a, b].map((x) => s.myCall(x, late).result), ["yes", "no"]);
+  assert.equal(s.ambassadorFor(a).limit, 50);
+  assert.ok(!s.chooseApplicant(b, "yes").ok);
+});
+test("a form link must be a Google Form with CELID", () => {
+  const { s } = setup(0);
+  assert.ok(s.setForm("call", "https://example.com/CELID").errors.form_url);
+  assert.ok(s.setForm("call", "https://docs.google.com/forms/d/e/x/viewform").errors.form_url.includes("CELID"));
+  assert.ok(s.setForm("call", "https://docs.google.com/forms/d/e/x/viewform?entry.1=CELID").ok);
+  assert.ok(s.formUrl("call").includes("CELID"));
+  assert.ok(s.setForm("call", "").ok && s.formUrl("call") === "");
+});
+test("a TBA contest is never open", () => {
+  const cfg = Object.assign({}, CONFIG, { segments: CONFIG.segments.map((x, i) => (i ? x : Object.assign({}, x, { tba: true }))) });
+  const s = C.createStore(cfg);
+  assert.equal(s.isOpen(cfg.segments[0].id), false);
+  assert.ok(!s.setContestOpen(cfg.segments[0].id, true).ok);
 });

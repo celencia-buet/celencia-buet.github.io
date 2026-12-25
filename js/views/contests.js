@@ -42,8 +42,33 @@
     });
   };
 
+  // "29 January 2027, 10:45 AM to 1:00 PM and 2:30 PM to 4:00 PM" gives [[645, 780], [870, 960]], in minutes.
+  function ranges(seg) {
+    var at = function (t, m) { var p = t.split(":"); return (+p[0] % 12 + (m === "PM" ? 12 : 0)) * 60 + +p[1]; }, out = [], m;
+    var re = /(\d{1,2}:\d\d) ([AP]M) to (\d{1,2}:\d\d) ([AP]M)/g;
+    while ((m = re.exec(C.views.contestTime(seg)))) out.push([at(m[1], m[2]), at(m[3], m[4])]);
+    return out;
+  }
+  // The names of the contests that run at the same time as this one, for those whose times are known.
+  C.views.sameTime = function (app, seg) {
+    var mine = ranges(seg);
+    return app.config.segments.filter(function (x) {
+      return x.id !== seg.id && ranges(x).some(function (a) { return mine.some(function (b) { return a[0] < b[1] && b[0] < a[1]; }); });
+    }).map(function (x) { return x.name; });
+  };
+
+  // Not announced yet: only the name, what it is, and when and where.
+  function tbaCard(app, seg) {
+    return h("li", null, h("button", { type: "button", class: "ccard", "data-contest": seg.id, onclick: function () { app.openContest(seg.id); } },
+      h("span", { class: "ctop" }, h("span", null, seg.venue === "Online" ? "Online" : "At BUET"), h("span", { class: "status tba" }, "TBA")),
+      h("span", { class: "cname" }, seg.name),
+      seg.about ? h("span", { class: "cabout" }, seg.about) : null,
+      h("span", { class: "cfoot" }, h("span", null, C.views.contestTime(seg)))));
+  }
+
   function card(app, item) {
     var seg = item.seg;
+    if (seg.tba) return tbaCard(app, seg);
     var where = [C.views.contestTime(seg), seg.venue].filter(Boolean).join(", ");
     return h("li", null, h("button", { type: "button", class: "ccard", "data-contest": seg.id,
         onclick: function () { app.openContest(seg.id); } },
@@ -70,21 +95,23 @@
         var groups = (grouped ? [["Your contests", mine], ["Other contests", rest]] : [["Contests", shown]])
           .filter(function (g) { return g[1].length; });
         if (!groups.length) groups = [["Contests", []]];
-        var both = segs.some(function (x) { return x.type === "team"; }) && segs.some(function (x) { return x.type !== "team"; });
+        var both = segs.every(function (x) { return !x.tba; }) && segs.some(function (x) { return x.type === "team"; }) && segs.some(function (x) { return x.type !== "team"; });
         var chips = both ? C.ui.chips([["all", "All"], ["solo", "Individual"], ["team", "Team"]], f,
           function (v) { s.filter = v; draw(); }) : null;
 
         var parts = [];
         groups.forEach(function (g, i) {
           parts.push(h("div", { class: "sheet-head" + (i ? " nextgroup" : "") }, h(i ? "h2" : "h1", null, g[0]), i ? null : chips));
-          if (!i && !s.me && !s.newEmail) parts.push(h("p", { class: "hint" }, "Anyone can read these. You sign in only when you register."));
+          if (!i && segs.length && segs.every(function (x) { return x.tba; })) parts.push(h("p", { class: "hint" }, "Rules, fees and team sizes will be announced here soon."));
+          else if (!i && !s.me && !s.newEmail) parts.push(h("p", { class: "hint" }, "Anyone can read these. You sign in only when you register."));
           parts.push(g[1].length ? h("ul", { class: "cgrid" }, g[1].map(function (x) { return card(app, x); }))
             : h("p", { class: "hint" }, segs.length ? "No contests of this kind." : "The contests will be listed here soon."));
         });
         box.replaceChildren.apply(box, parts);
       }
       draw();
-      return box;
+      var call = C.ui.safe("ambassador call", function () { return C.views.callCard(app); });
+      return h("div", null, call, box);
     });
   };
 })(globalThis.Celenica = globalThis.Celenica || {});
