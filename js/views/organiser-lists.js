@@ -40,6 +40,28 @@
       }) : h("p", { class: "hint" }, "Every team is complete."));
   }
 
+  // The address and key of the script in Google. The key goes in and is never shown again.
+  function driveBox(app) {
+    var h = C.ui.h, store = app.store, url = store.driveUrl(), said = h("p", { role: "status" });
+    if (store.state.noFiles) return h("section", { class: "sheet" }, h("h2", null, "Google Drive"), h("p", null, "Run database/23-files.sql in Supabase first."));
+    var check = C.ui.button("Check the connection", function () {
+      check.disabled = true;
+      said.className = "hint";
+      said.textContent = "Asking your Drive...";
+      store.checkDrive().then(function (res) {
+        check.disabled = false;
+        said.className = res.ok ? "code-ok" : "error";
+        said.textContent = res.ok ? "It works. Files people send reach your Drive." : Object.values(res.errors)[0];
+      });
+    }, "quiet");
+    return h("section", { class: "sheet formbox" }, h("h2", null, "Google Drive"),
+      h("p", { class: "hint" }, "Files go to the folder CELENCIA 2.0 files, with a folder inside for each contest and one for ambassador photos. The steps are in drive-upload/README.md on your computer."),
+      app.form([C.ui.field("url", "Web app URL", { value: url, placeholder: "https://script.google.com/macros/s/.../exec", autocomplete: "off" }),
+        C.ui.field("key", url ? "KEY (leave empty to keep the one saved)" : "KEY, from the setup log", { type: "password", autocomplete: "new-password" })],
+        "Save", function (d) { return store.setDrive(d.url, d.key); }, "Saved. Now check the connection."),
+      url ? h("div", { class: "row over" }, check) : null, said);
+  }
+
   // One card on the first screen of this section.
   function card(key, title, text, button) {
     var h = C.ui.h;
@@ -60,6 +82,9 @@
       card("universities", "New universities" + (waiting ? " (" + waiting + ")" : ""),
         waiting ? "Add to the list or merge with an existing one." : "Nothing waiting. Names typed under Not listed appear here.",
         review),
+      app.live ? card("drive", "Google Drive", app.store.state.noFiles ? "Run database/23-files.sql in Supabase to switch this on."
+        : app.store.driveUrl() ? "Connected. Files people send go to your Drive." : "Not connected. Nobody can send a file until it is.",
+        open("drive", app.store.driveUrl() ? "Check or change" : "Connect", "quiet")) : null,
       app.live ? card("access", "Who has access", "You (admin), payment checkers, station volunteers and the help desk.",
         open("access", "Manage access", "quiet")) : null,
       app.live ? card("history", "History", "Who changed what, and when: payments, profiles, teams and the site.", open("history", "See history", "quiet")) : null,
@@ -80,6 +105,7 @@
       universities: function () { return [part("new universities", C.views.newUniversities)]; },
       notices: function () { return [part("notices", C.views.organiserNotices)]; },
       teams: function () { return [part("teams", smallTeams)]; },
+      drive: app.live ? function () { return [part("Google Drive", driveBox)]; } : null,
       access: app.live ? function () { return [part("access list", C.views.staff)]; } : null,
       history: app.live ? function () { return [part("history", C.views.historyPage)]; } : null,
       errors: app.live ? function () { return [part("errors", C.views.errorsPage)]; } : null

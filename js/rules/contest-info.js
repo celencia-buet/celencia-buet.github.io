@@ -12,7 +12,7 @@
         if (f.off) { if (input && input[f.id]) value[f.id] = input[f.id]; return; }   // not asked any more, an old answer stays
         var v = C.text.collapse(input && input[f.id]);
         if (f.options && v && f.options.indexOf(v) < 0) errors["info_" + f.id] = "Choose one of the options.";
-        else if (f.required && !v && !allowBlank) errors["info_" + f.id] = "This is needed for this contest.";
+        else if (f.required && !v && !allowBlank) errors["info_" + f.id] = f.file ? "Send this file first." : "This is needed for this contest.";
         value[f.id] = v;
       });
       return { errors: errors, value: value };
@@ -35,7 +35,7 @@
       var r = api.reg(regId);
       if (!r || r.leaderId !== userId) return C.result.message("Only the person who registered can change this.");
       if (!api.canEditAnswers(now)) return C.result.message("The time to change this is over. Contact the organisers.");
-      var check = api.checkInfo(api.segment(r.segmentId), Object.assign({}, r.info, input));
+      var check = api.checkInfo(api.segment(r.segmentId), api.withFiles(userId, api.segment(r.segmentId), Object.assign({}, r.info, input)));
       if (Object.keys(check.errors).length) return C.result.fields(check.errors);
       r.info = check.value;
       ctx.changed();
@@ -43,7 +43,7 @@
     };
     // Answers as readable text, for the organiser screen, the CSV and the participant.
     api.infoText = function (reg) {
-      return (api.segment(reg.segmentId).fields || []).filter(function (f) { return reg.info && reg.info[f.id]; })
+      return (api.segment(reg.segmentId).fields || []).filter(function (f) { return !f.file && reg.info && reg.info[f.id]; })
         .map(function (f) { return f.label + ": " + reg.info[f.id]; }).join(", ");
     };
   };

@@ -111,6 +111,7 @@
       var s = api.callState(now), answers = C.callAnswers(d), errors = C.callProblems(d);
       if (s === null || s === "soon") return C.result.message("Applications have not opened yet.");
       if (s !== "open") return C.result.message("Applications are closed.");
+      if (!api.myFile(userId, "call", "photo")) errors.photo = "Send your photo first.";
       if (Object.keys(errors).length) return C.result.fields(errors);
       var a = people().find(function (x) { return x.userId === userId; });
       if (!a) people().push(a = { userId: userId, choice: null, at: new Date().toISOString() });
@@ -119,7 +120,7 @@
       delete answers.year;
       delete answers.why;
       a.answers = Object.assign(answers, { facebook: social(answers.facebook, "facebook"), linkedin: social(answers.linkedin, "linkedin"),
-        whatsapp: C.text.phone(answers.whatsapp) || "" });
+        whatsapp: C.text.phone(answers.whatsapp) || "", photo: api.myFile(userId, "call", "photo").id });
       return done();
     };
 

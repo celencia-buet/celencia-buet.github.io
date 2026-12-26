@@ -10,7 +10,7 @@
     return { name: seg.name, date: seg.date || "", venue: seg.venue || "", about: seg.about || "", rules: (seg.rules || []).join("\n"),
       type: seg.type, maxMembers: seg.type === "team" ? String(seg.maxMembers) : "3", fee: seg.fee ? String(seg.fee) : "", seats: seg.seats ? String(seg.seats) : "",
       fields: (seg.fields || []).map(function (f) {
-        return { id: f.id, label: f.label, required: !!f.required, list: !!f.options, options: (f.options || []).join("\n"), off: !!f.off, placeholder: f.placeholder || "" };
+        return { id: f.id, label: f.label, required: !!f.required, list: !!f.options, file: !!f.file, options: (f.options || []).join("\n"), off: !!f.off, placeholder: f.placeholder || "" };
       }) };
   }
 
@@ -65,7 +65,9 @@
           C.ui.button(n ? "Stop asking" : "Remove", function () { if (n) f.off = true; else d.fields.splice(i, 1); draw(); }, "quiet small danger"))),
         input(f, "label", "Question", { placeholder: "Poster title", maxlength: 150 }, null, "q" + i),
         h("p", { class: "ce-label" }, "They answer by"),
-        C.ui.chips([["text", "Typing"], ["list", "Choosing from a list"]], f.list ? "list" : "text", function (v) { f.list = v === "list"; draw(); }),
+        C.ui.chips([["text", "Typing"], ["list", "Choosing from a list"], ["file", "Sending a file"]].filter(function (k) { return !n || (k[0] === "file") === f.file; }), f.file ? "file" : f.list ? "list" : "text", function (v) { f.list = v === "list"; f.file = v === "file"; draw(); }),
+        f.file ? h("p", { class: "ce-lock" }, "PDF, JPG or PNG, up to 30 MB. It goes to your Drive, in the folder ", h("b", null, seg.name), ".", store.driveUrl() ? "" : " Your Drive is not connected yet: Settings, Google Drive.") : null,
+        f.file ? input(f, "placeholder", "Note under the question (optional)", { placeholder: "A1 poster as one PDF", maxlength: 100 }, null, "n" + i) : null,
         f.list ? input(f, "options", "Choices", { rows: Math.max(3, f.options.split("\n").length) }, "One choice on each line.", "o" + i) : null,
         h("label", { class: "ce-must" }, must, "They must answer this"),
         n ? h("p", { class: "hint" }, people(n) + (n === 1 ? " has" : " have") + " answered this.") : null);
@@ -77,7 +79,7 @@
         C.ui.button("Add a question", function () {
           var n = 1, taken = function (x) { return x.id === "q" + n; };
           while (d.fields.some(taken) || use.answers["q" + n]) n++;
-          d.fields.push({ id: "q" + n, label: "", required: true, list: false, options: "", off: false, placeholder: "" });
+          d.fields.push({ id: "q" + n, label: "", required: true, list: false, options: "", off: false, file: false, placeholder: "" });
           draw();
           var all = form.querySelectorAll(".ce-q input:not([type=checkbox])");
           if (all.length) all[all.length - 1].focus();
@@ -88,7 +90,7 @@
       var rules = d.rules.split("\n").filter(function (x) { return x.trim(); }), team = d.type === "team", fee = Number(d.fee) || 0;
       var meta = (team ? "Team of up to " + (d.maxMembers || "?") : "Solo") + ", " + (fee ? C.ui.money(fee) : "fee not set");
       var asked = d.fields.filter(function (f) { return !f.off && f.label.trim(); }).map(function (f) {
-        return { id: f.id, label: f.label, required: f.required, placeholder: f.placeholder, options: f.list ? f.options.split("\n").filter(function (x) { return x.trim(); }) : null };
+        return { id: f.id, label: f.label, required: f.required, placeholder: f.placeholder, file: f.file, options: f.list ? f.options.split("\n").filter(function (x) { return x.trim(); }) : null };
       });
       var facts = [["When", d.date], ["Where", d.venue], ["Entry", meta], ["Seats", d.seats ? d.seats + " in all" : ""]].filter(function (x) { return x[1]; });
       look.replaceChildren(h("p", { class: "ce-label" }, seg.tba ? "Preview, once it is no longer TBA" : "Preview, what people will see"),

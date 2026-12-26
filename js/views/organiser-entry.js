@@ -27,7 +27,7 @@
     return h("section", { class: "sheet" }, h("h3", null, "Entry details"),
       app.form([
         seg.type === "team" ? field("teamName", "Team name", { value: r.teamName }) : null,
-        C.views.infoFields(seg, r.info),
+        C.views.infoFields(seg, r.info, app, true),
         p.to ? field("paidTo", "Sent to", { value: p.method + "|" + p.to }, numbers) : field("method", "Paid with", { value: p.method }, ["bKash", "Nagad"]),
         field("sender", "Number paid from", { type: "tel", value: C.text.localPhone(p.sender) }),
         field("trxId", "Transaction ID", { value: p.trxId, autocomplete: "off" }),
@@ -36,6 +36,23 @@
       ], "Save changes", function (d) {
         return app.store.adminUpdateEntry(r.id, { teamName: d.teamName, info: C.views.infoValues(seg, d), payment: d });
       }, "Entry saved"));
+  }
+
+  // The files of this entry, and the lock.
+  function entryFiles(app, r, seg) {
+    var h = C.ui.h, store = app.store, list = (seg.fields || []).filter(function (f) { return f.file; });
+    if (!list.length) return null;
+    var confirmed = r.payment.status === "verified";
+    return h("section", { class: "sheet filelist" }, h("h3", null, "Files"),
+      list.map(function (f) {
+        var x = store.file((r.info || {})[f.id]), link = C.driveLink(x);
+        return h("div", { class: "setrow" }, h("div", null, h("b", null, f.label), h("small", null, x ? x.name + ", " + C.fileSize(x.size) : "No file")),
+          link ? h("a", { class: "button quiet small", href: link, target: "_blank", rel: "noopener" }, "Open in Drive") : null);
+      }),
+      !confirmed ? h("p", { class: "hint" }, "They can replace a file themselves until the payment is confirmed.")
+        : h("div", null, h("p", { class: "hint" }, r.filesOpen ? "Unlocked. They can send a new file, once, and then it locks again. The old one stays until the new one arrives."
+            : "Locked, because the payment is confirmed. Unlock it if they sent the wrong file."),
+          C.ui.button(r.filesOpen ? "Lock it again" : "Unlock file", function () { app.run(store.unlockFiles(r.id, !r.filesOpen), r.filesOpen ? "Locked" : "Unlocked. Tell them to send the new file."); }, "quiet small")));
   }
 
   function members(app, r) {
@@ -84,6 +101,7 @@
     var part = function (name, build) { page.append(C.ui.safe(name, function () { return build(app, r, seg); })); };
     part("entry summary", summary);
     part("entry details", details);
+    if ((seg.fields || []).some(function (f) { return f.file; })) part("files", entryFiles);
     if (seg.type === "team") part("team members", members);
     if (app.live) part("history", C.views.entryHistory);
     part("move or delete", moveOrDelete);

@@ -117,12 +117,13 @@
     }
 
     function details() {
-      var fields = [C.views.infoFields(seg)];
+      var fields = [C.views.infoFields(seg, null, app)];
       if (team) {
         fields.unshift(h("p", { class: "hint" }, "The team leader registers and pays once for the team."), C.ui.field("teamName", "Team name"));
+        var mates = C.ui.h("div", { class: "mates" });
         for (var i = 1; i < seg.maxMembers; i++)
-          fields.push(C.ui.field("member" + i, "Teammate " + i + " ID (optional)", { placeholder: "CEL-0004" }));
-        fields.push(h("p", { class: "error", "data-for": "members" }));
+          mates.append(C.ui.field("member" + i, "Teammate " + i + " ID (optional)", { placeholder: "CEL-0004" }));
+        fields.push(mates, h("p", { class: "error", "data-for": "members" }));
       }
       // A code from an ambassador's link fills the box once, so a person who clears it is not given it again.
       var link = C.views.savedCode(app);

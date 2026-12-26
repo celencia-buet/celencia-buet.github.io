@@ -46,7 +46,7 @@
       else ids.some(function (id) { problem = inviteProblem(leaderId, id, segId); return problem; });
       if (problem) errors.members = problem;
 
-      var details = api.checkInfo(seg, input.info);
+      var details = api.checkInfo(seg, api.withFiles(leaderId, seg, input.info));
       Object.assign(errors, details.errors);
       return { ok: !Object.keys(errors).length, errors: errors, teamName: teamName, ids: ids, info: details.value };
     }

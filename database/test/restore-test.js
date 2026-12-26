@@ -21,7 +21,7 @@ psql(from, "insert into app.kits (profile, station, given_by, given_at) select n
 psql(from, "update app.trusses set place = nextval('app.truss_place') where station is not null;");
 psql(from, `insert into app.universities (name, approved) values ('${nasty.replace(/'/g, "''")}', false);`);
 
-const tables = psql(from, "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'app' and tablename not in ('backups', 'errors', 'error_hits', 'holds');").split(",");
+const tables = psql(from, "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname = 'app' and tablename not in ('backups', 'errors', 'error_hits', 'holds', 'drive');").split(",");
 ok(tables.join() === restore.tables.slice().sort().join(), "the restore tool knows every table: " + tables.join(", "));
 
 const backup = JSON.parse(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admin_backup();").split("\n").pop());
@@ -30,7 +30,7 @@ ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admi
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
   "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
-  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql", "../19-ambassador-questions.sql", "../20-payments.sql", "../21-cancel-payment.sql", "../22-contest-editor.sql"];
+  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql", "../19-ambassador-questions.sql", "../20-payments.sql", "../21-cancel-payment.sql", "../22-contest-editor.sql", "../23-files.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);
@@ -63,8 +63,17 @@ ok(psql(to, "select nextval(pg_get_serial_sequence('app.entries', 'id')) > max(i
 // queue places carry on after a restore, so a new arrival goes to the back
 ok(psql(to, "select nextval('app.truss_place') > coalesce(max(place), 0) from app.trusses;") === "t", "new arrivals join the back of the queues");
 
+// a backup taken before 23-files.sql has no files
+const before23 = JSON.parse(JSON.stringify(backup));
+before23.schema = 22;
+delete before23.tables.files;
+before23.tables.entries.forEach((r) => delete r.files_open);
+emptyDatabase();
+restore.sql(before23).forEach((p) => psql(to, p));
+ok(psql(to, "select count(*) from app.files;") === "0" && psql(to, "select count(*) from app.entries where files_open;") === "0" && backup.tables.files.length > 0 && !("drive" in backup.tables), "a backup from before the files restores, and the Drive's key is in no backup");
+
 // a backup taken before 22-contest-editor.sql has no switch for codes, and keeps its payment numbers
-const before22 = JSON.parse(JSON.stringify(backup));
+const before22 = JSON.parse(JSON.stringify(before23));
 before22.schema = 20;
 before22.tables.settings.forEach((r) => { delete r.code_mode; delete r.later_text; });
 before22.tables.entries.forEach((r) => delete r.later);
@@ -74,7 +83,7 @@ ok(psql(to, "select code_mode from app.settings;") === "now" && psql(to, "select
   && backup.tables.pay_numbers.length > 0 && psql(to, "select count(*) from app.entries where later;") === "0", "a backup from before the contest editor restores");
 
 // a backup taken before 20-payments.sql has no payment numbers, discounts or second payments
-const before20 = JSON.parse(JSON.stringify(backup));
+const before20 = JSON.parse(JSON.stringify(before23));
 before20.schema = 19;
 before20.tables.settings.forEach((r) => { delete r.code_mode; delete r.later_text; });
 before20.tables.entries.forEach((r) => delete r.later);

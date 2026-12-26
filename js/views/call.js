@@ -1,5 +1,5 @@
 // The call for campus ambassadors: the card on Contests and My pass, and its page (#/ambassador) with the application.
-// Only selected people are asked for a photo, after the results. It goes through a Google Form, so the site cannot tell whether it was sent.
+// The photo is part of the application and goes to the organisers' Google Drive (js/ui/file.js).
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -64,7 +64,8 @@
         h("label", { class: "check" }, same, h("span", null, "My WhatsApp is the phone number on my profile")), whatsapp,
         h("div", { class: "pair" }, role, field("reach", "Students you can reach", val(x.reach), C.callReach)), post, club, before, beforeText,
         area("why", "Why should we choose you?", a && a.why, { rows: 5, maxlength: 600, placeholder: "A few sentences" }),
-        a ? null : h("p", { class: "hint" }, "If you are selected, we will ask you for a photo later.")], a ? "Save changes" : "Apply",
+        C.ui.fileField("photo", "Your photo", { image: true, hint: "A clear photo of your face. If you are selected, we use it to introduce you. If not, we delete it.",
+          current: function () { return app.store.myFile(s.me, "call", "photo"); }, send: function (file) { return app.store.sendFile(s.me, "call", "photo", "Photo", file); } })], a ? "Save changes" : "Apply",
         function (d) {
           return C.then(app.store.applyAmbassador(s.me, d), function (res) { if (res.ok) s.editingCall = false; return res; });
         }, a ? "Application changed" : "Your application is in"),
@@ -78,20 +79,13 @@
       ["Facebook", bare(x.facebook)], ["LinkedIn", bare(x.linkedin)], ["WhatsApp", x.facebook && C.text.localPhone(x.whatsapp || u.phone)],
       ["Club role", x.role && (x.role === "None" ? "None" : (x.post || x.role) + ", " + x.club)], ["Experience", x.before === "Yes" ? x.before_text : x.before && "Not an ambassador before"],
       ["Can reach", x.reach && x.reach + " students"], ["Why you", a.why]].filter(function (f) { return f[1]; });
+    var ph = app.store.myFile(app.session.me, "call", "photo");
     return [h("h2", null, "Your application is in"),
       h("p", { class: "fine" }, "Nothing more to do now. " + RESULT),
+      ph ? C.ui.fileKept("We have your photo", ph) : null,
       h("dl", { class: "facts" }, facts.map(function (f) { return [h("dt", null, f[0]), h("dd", null, f[1])]; })),
       C.ui.button("Change my answers", function () { app.session.editingCall = true; app.render(); }, "quiet small"),
       h("p", { class: "hint" }, "You can change them until " + dates.last + ".")];
-  }
-
-  // For a selected person.
-  function photo(app, a) {
-    return h("div", { class: "submit-file" }, h("h3", null, "Send us your photo"),
-      h("p", null, "We will use it to introduce you as an ambassador. Choose a clear photo of your face."),
-      a.formUrl ? [h("a", { class: "button", href: a.formUrl.replace(/CELID/g, encodeURIComponent(app.session.me)), target: "_blank", rel: "noopener" }, "Submit your photo"),
-        h("p", { class: "hint" }, "Opens a Google Form. Use the same Google account you signed in with here, and do not change the ID. If you have already sent it, there is nothing more to do.")]
-        : h("p", { class: "hint" }, "The photo form will be here soon."));
   }
 
   // What you get, what you will do, and who to ask. Parts the admin has not written stay hidden.
@@ -114,7 +108,7 @@
     var s = app.session, a = mine(app);
     if (state === "done") {
       if (a && a.result === "yes") return [h("h2", null, "You are selected as a campus ambassador"),
-        h("p", { class: "fine" }, "Congratulations. Our team will contact you soon."), photo(app, a),
+        h("p", { class: "fine" }, "Congratulations. Our team will contact you soon."),
         h("h3", null, "Your code"), h("p", null, "Your own code to share is on your pass."), C.ui.button("See my code", function () { app.go("#/pass"); })];
       return a ? [h("h2", null, "Thank you for applying"), h("p", null, "You were not selected this time. We hope to see you in the contests.")]
         : [h("h2", null, "Applications are closed"), h("p", null, "The ambassadors have been chosen.")];
@@ -136,7 +130,7 @@
     var state = app.store.callState(), dates = app.store.callDates();
     var back = h("div", null, C.ui.button("All contests", function () { app.back("#/contests"); }, "quiet small"));
     if (!state) return h("div", { class: "stack contest-page" }, back, h("section", { class: "sheet" }, h("p", null, "There is no call for ambassadors now.")));
-    var facts = [["Who", "University students"], ["Apply with", "Your Celencia ID and a few short answers"], ["Apply", dates.range.replace(/ (\w+)$/, " $1 " + dates.closes.slice(0, 4))],
+    var facts = [["Who", "University students"], ["Apply with", "Your Celencia ID, a few short answers and a photo"], ["Apply", dates.range.replace(/ (\w+)$/, " $1 " + dates.closes.slice(0, 4))],
       ["Result", RESULT]];
     return h("div", { class: "stack contest-page" }, back,
       h("section", { class: "sheet" }, badge(state, dates), h("h1", { class: "title" }, "Call for campus ambassadors"),

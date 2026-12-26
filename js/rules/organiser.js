@@ -35,7 +35,7 @@
         if (teamName.length < 2) errors.teamName = "Enter a team name.";
         else if (nameTaken(teamName, r.segmentId, r.id)) errors.teamName = "Another team in this contest already has this name.";
       }
-      var details = api.checkInfo(seg, Object.assign({}, r.info, input.info), true);
+      var details = api.checkInfo(seg, api.withFiles(r.leaderId, seg, Object.assign({}, r.info, input.info)), true);
       var typed = C.readPayment(input.payment), pay = api.checkPayment(typed, r.id), amount = Number(input.payment.amount), owed = Number(input.payment.owed);
       Object.assign(errors, details.errors, pay.errors);
       if (typed.trxId && r.payment.second && r.payment.second.trxId === C.text.trxId(typed.trxId)) errors.trxId = "This transaction ID is the second payment of this entry.";

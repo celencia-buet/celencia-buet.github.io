@@ -157,7 +157,7 @@
                 line.team = r.teamName;
                 line.role = m.userId === r.leaderId ? "Leader" : "Member";
                 line.payment = PAYMENT[r.payment.status];
-                Object.keys(r.info || {}).forEach(function (k) { line["info_" + k] = r.info[k]; });
+                Object.keys(r.info || {}).forEach(function (k) { var x = api.file(r.info[k]); line["info_" + k] = x ? C.driveLink(x) || x.driveName : r.info[k]; });
                 lines.push(line);
               });
           });

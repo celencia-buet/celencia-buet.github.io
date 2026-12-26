@@ -99,7 +99,7 @@
     var part = at.part || (state === "open" || state === "review" ? "apply" : "codes");
     var many = d && d.list.length;
     return h("div", { class: "stack" },
-      C.ui.chips([["apply", "Applications" + (many ? " (" + many + ")" : "")], ["page", "Page and photo form"], ["codes", "Codes"]], part, function (v) { at.part = v; app.render(); }),
+      C.ui.chips([["apply", "Applications" + (many ? " (" + many + ")" : "")], ["page", "Page"], ["codes", "Codes"]], part, function (v) { at.part = v; app.render(); }),
       part === "apply" ? C.ui.safe("applications", function () { return C.views.applications(app); })
         : part === "page" ? C.ui.safe("ambassador page", function () { return C.views.callSettings(app); }) : C.ui.safe("codes", function () { return C.views.ambassadors(app); }));
   };

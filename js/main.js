@@ -26,7 +26,7 @@
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
     var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|codes|more)$/);
     var page = hash.match(/^#\/(contests|ambassador|schedule|notices|signin|pass)$/);
-    var part = hash.match(/^#\/organiser\/(more)\/(lists|universities|access|teams|history|errors|notices)$/) ||
+    var part = hash.match(/^#\/organiser\/(more)\/(lists|universities|drive|access|teams|history|errors|notices)$/) ||
       hash.match(/^#\/organiser\/(contests)\/([A-Za-z0-9_-]+(?:\/(?:day|form|edit|numbers))?)$/);
     // Two sections that moved: the truss queues are inside their contest, notices are in Settings.
     if (hash === "#/organiser/truss") part = [hash, "contests", "@queue/day"];

@@ -10,7 +10,7 @@
       if (!api.user(userId) || seg.type !== "solo") return C.result.message("Unknown participant or segment.");
       if (!api.isOpen(segId)) return C.result.message("This contest is not open for registration.");
       if (api.joined(userId, segId)) return C.result.message("You are already registered for " + seg.name + ".");
-      var details = api.checkInfo(seg, info);
+      var details = api.checkInfo(seg, api.withFiles(userId, seg, info));
       return { ok: !Object.keys(details.errors).length, errors: details.errors, info: details.value };
     };
 

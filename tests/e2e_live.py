@@ -2,7 +2,7 @@
 Supabase itself is replaced by a small stand-in (FAKE below), so Google sign-in is not tested here.
 Needs PostgreSQL (superuser), `pip install playwright psycopg[binary]`.
 Usage: python tests/e2e_live.py     (set PGHOST / PGPORT / PGUSER if your server is elsewhere)"""
-import json, os, pathlib, re, subprocess, sys
+import base64, hashlib, hmac, json, os, pathlib, re, subprocess, sys, urllib.request
 from decimal import Decimal
 import psycopg
 from psycopg.types.json import Jsonb
@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/test/demo-contests.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -81,6 +81,42 @@ def serve(route):
         return route.fulfill(status=404)
     kind = {".js": "application/javascript", ".css": "text/css", ".html": "text/html"}.get(f.suffix, "text/plain")
     route.fulfill(body=f.read_bytes(), content_type=kind + "; charset=utf-8")
+
+
+# Plays drive-upload/celencia-drive.gs, the script in the organiser's Google account. With DRIVE set to an address, that is asked instead.
+KEY = "ab12" * 16
+DRIVE = {}    # file id: [folder, name, bytes, in the trash]
+DRIVE_KEY = {"now": KEY, "down": False}
+
+
+def sign(text):
+    return hmac.new(DRIVE_KEY["now"].encode(), text.encode(), hashlib.sha256).hexdigest()
+
+
+def drive(route):
+    if DRIVE_KEY["down"]:
+        return route.abort()
+    body = route.request.post_data
+    if os.environ.get("DRIVE"):
+        out = json.loads(urllib.request.urlopen(os.environ["DRIVE"], body.encode()).read())
+    else:
+        head, data = body.split("\n", 1)
+        head = json.loads(head)
+        t = json.loads(head["t"])
+        if sign(head["t"]) != head["s"]:
+            out = {"ok": False, "error": "This upload was not allowed. Reload the page and try again."}
+        elif t.get("ping"):
+            out = {"ok": True, "proof": sign("ping|" + t["id"])}
+        elif "trash" in t:
+            for f in t["trash"]:
+                DRIVE[f][3] = True
+            out = {"ok": True, "proof": sign("trash|" + t["id"])}
+        else:
+            raw, f = base64.b64decode(data), "drive%d" % (len(DRIVE) + 1)
+            DRIVE[f] = [t["folder"], t["name"], raw, False]
+            out = {"ok": True, "file": f, "size": len(raw), "folder": "folder-" + t["folder"].replace(" ", "-")}
+            out["proof"] = sign("|".join(["got", t["id"], f, str(len(raw)), out["folder"]]))
+    route.fulfill(json=out, headers={"Access-Control-Allow-Origin": "*"})
 
 
 def check(what, ok):
@@ -180,6 +216,7 @@ with sync_playwright() as p:
                          else called.append(name) or rpc(email, name, args))
     page.route("http://celenica.test/**", serve)
     page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
+    page.route("https://script.google.com/**", drive)
 
     page.goto(SITE)
     check("visitor sees the home page, with no contest list on it", see("Get your Celencia ID") and page.locator(".ccard").count() == 0)
@@ -424,7 +461,7 @@ with sync_playwright() as p:
     check("admin undoes in place", called == ["set_payment_status"])
 
     tab("Settings")
-    check("the admin sees seven cards", page.locator(".menu-card").count() == 7)
+    check("the admin sees eight cards", page.locator(".menu-card").count() == 8)
     with page.expect_download() as dl:
         page.click("text=Download full backup")
     backup_file = pathlib.Path(dl.value.path())
@@ -1128,10 +1165,10 @@ with sync_playwright() as p:
 
     # The real contests and the ambassador call: a launch day, with 18-ambassador-call.sql as the organiser runs it.
     with psycopg.connect(dbname=DB, autocommit=True) as c:
-        c.execute("truncate app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
+        c.execute("truncate app.files, app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
         c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
         c.execute("delete from app.notices")
-    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql")], check=True, capture_output=True)
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql")], check=True, capture_output=True)
     sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
     page.evaluate("localStorage.clear()")
     page.set_viewport_size({"width": 360, "height": 740})
@@ -1167,10 +1204,26 @@ with sync_playwright() as p:
     page.select_option("[name=reach]", "Under 50")
     page.select_option("[name=before]", "No")
     page.fill("[name=why]", "I can visit every class.")
+    photo = {"name": "me.png", "mimeType": "image/png", "buffer": base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")}
+    page.set_input_files(".fb-pick", photo)
+    page.wait_for_function("() => document.querySelector('.filefield .error').textContent")
+    check("without a Drive it says so", "cannot be sent yet" in page.inner_text(".filefield"))
+    sql("insert into app.drive (url, key) values ('https://script.google.com/macros/s/aaaaaaaaaaaaaaaaaaaaaaaa/exec', %s)", [os.environ.get("DRIVE_KEY", KEY)])
     page.click(".callform button[type=submit]")
     check("what is missing is said before sending", see("Paste the link") and see("name of your club"))
     page.fill("[name=facebook]", "facebook.com/nusrat")
     page.fill("[name=club]", "ASCE")
+    page.click(".callform button[type=submit]")
+    page.wait_for_function("() => [...document.querySelectorAll('.filefield .error')].some(x => x.textContent.includes('photo first'))")
+    check("no application without a photo", sql("select count(*) from app.applications")[0] == 0)
+    DRIVE_KEY["down"] = True
+    page.set_input_files(".fb-pick", photo)
+    page.wait_for_function("() => document.querySelector('.filefield .error').textContent.includes('Could not reach')", timeout=15000)
+    check("a lost connection is said, and nothing counts as sent", sql("select count(*) from app.files where state = 'here'")[0] == 0)
+    DRIVE_KEY["down"] = False
+    page.set_input_files(".fb-pick", photo)
+    page.wait_for_selector(".fb.sent")
+    check("the photo is in the Drive, with a small picture for the admin", sql("select size, left(thumb, 22), state from app.files where state = 'here'") == (len(photo["buffer"]), "data:image/jpeg;base64", "here"))
     snap("apply")
     page.click(".callform button[type=submit]")
     check("an application is saved", see("Nothing more to do now") and sql("select answers ->> 'facebook' from app.applications")[0] == "https://facebook.com/nusrat")
@@ -1194,7 +1247,8 @@ with sync_playwright() as p:
     page.click("button:text-is('All contests')")
     page.click(".crow[data-card=poster-paradox]")
     check("and in no other contest", page.locator(".chip:has-text('Test queue')").count() == 0)
-    page.click(".chip:has-text('File upload link')")
+    page.click(".chip:text-is('Files')")
+    page.click("text=Use a Google Form instead")
     page.fill("[name=form_url]", "https://docs.google.com/forms/d/e/p/viewform?entry.1=CELID")
     page.click("text=Save link")
     page.wait_for_function("() => document.querySelector('#toast').textContent === 'Form link saved'")
@@ -1262,19 +1316,88 @@ with sync_playwright() as p:
     page.wait_for_function("() => document.querySelector('.ce-bar').textContent.includes('Everything is saved')")
     check("a question is off and its answer kept", sql("select fields -> 0 ->> 'off' from app.contests where id = 'poster-paradox'")[0] == "true" and sql("select info ->> 'q1' from app.entries where pay_trx = 'LATERTRX01'")[0] == "Bridges")
     tab("Ambassadors")
-    page.click(".chip:has-text('Page and photo form')")
+    page.click(".chip:text-is('Page')")
     page.fill("[name=page_get]", "Event T-shirt")
     page.click("text=Save the page")
     page.wait_for_function("() => document.querySelector('#toast').textContent === 'Page saved'")
     check("the page's text is saved", sql("select page ->> 'get' from app.call_setup")[0] == "Event T-shirt")
     snap("admin-page")
-    page.fill("[name=form_url]", "https://docs.google.com/forms/d/e/cv/viewform?entry.1=CELID")
-    page.click("text=Save link")
-    check("the photo form link is saved", bool(page.wait_for_function("() => document.querySelector('.formbox [role=status]').textContent.includes('works')")) and sql("select form_url from app.call_setup")[0].endswith("CELID"))
+    # The Drive under Settings, and a contest that asks for a file
+    tab("Settings")
+    page.click("[data-menu=drive] button")
+    page.fill("[name=key]", "ffff" * 16); page.click("button:text-is('Save')")
+    page.wait_for_function("() => document.querySelector('#toast').textContent.startsWith('Saved')")
+    page.click("text=Check the connection")
+    page.wait_for_function("() => document.querySelector('#app').textContent.includes('KEY is not the same')")
+    check("a wrong key is noticed", True)
+    page.fill("[name=key]", os.environ.get("DRIVE_KEY", KEY)); page.click("button:text-is('Save')")
+    page.wait_for_function("() => !document.querySelector('[name=key]').value")
+    page.click("text=Check the connection")
+    page.wait_for_selector(".code-ok")
+    check("the right one works, and is not sent back", "It works" in page.inner_text(".code-ok") and KEY not in page.content())
+    snap("admin-drive")
+    tab("Contests")
+    page.click(".crow[data-card=concrete]")
+    page.click(".chip:has-text('Details and form')")
+    page.click("text=Add a question"); page.fill("[name=q0]", "Mix design")
+    page.click(".ce-q >> text=Sending a file"); page.fill("[name=n0]", "One PDF"); page.fill("[name=fee]", "500")
+    page.click("text=Save and take off TBA")
+    page.wait_for_selector("button:text-is('Open registration')")
+    sql("insert into app.pay_numbers (contest_id, method, number) values ('concrete', 'bKash', '+8801711111111')")
+    page.reload(); page.click("button:text-is('Open registration')")
+    page.wait_for_selector(".contest-head .status.verified")
+    sql("update app.settings set answers_editable_until = now() + interval '1 day'")
+    switch("filer@x.com")
+    make_profile("File Person", "01899000009", "FILE-1")
+    page.goto(SITE + "#/contest/concrete"); page.reload()
+    page.wait_for_selector("[name=teamName]")
+    check("the page says what to prepare", see("Have this ready before you register") and see("Mix design (One PDF)"))
+    page.fill("[name=teamName]", "Mixers")
+    page.click("text=Continue to payment")
+    page.wait_for_function("() => document.querySelector('.filefield .error').textContent")
+    check("nobody pays before the file is sent", "Send this file first" in page.inner_text(".filefield"))
+    pdf = lambda n: {"name": n, "mimeType": "application/pdf", "buffer": b"%PDF-1.4 " + n.encode()}
+    page.set_input_files(".fb-pick", pdf("one.pdf")); page.wait_for_selector(".fb.sent")
+    page.reload(); page.wait_for_selector(".fb.sent")
+    check("the file is still there after a reload", "one.pdf" in page.inner_text(".fb.sent") and page.input_value("[name=teamName]") == "Mixers")
+    snap("file-signup")
+    page.click("text=Continue to payment"); page.wait_for_selector(".paybox")
+    page.locator("[name=paidTo]").first.check(force=True); page.fill("[name=sender]", "01899000009"); page.fill("[name=trxId]", "FILETRX999")
+    page.click(".payend button[type=submit]"); page.wait_for_selector(".registered")
+    page.set_input_files(".registered .fb-pick", pdf("two.pdf"))
+    page.wait_for_function("() => (document.querySelector('.registered .fb.sent') || {textContent: ''}).textContent.includes('two.pdf')")
+    now = lambda: sql("select f.name, f.drive_name, f.drive_id from app.entries e join app.files f on f.id::text = e.info ->> 'q1' where e.pay_trx = 'FILETRX999'")
+    check("it can be replaced before the payment is confirmed", now()[0] == "two.pdf" and re.match(r"CEL-\d{5} File Person, Mix design$", now()[1]) is not None)
+    page.wait_for_timeout(300)
+    if not os.environ.get("DRIVE"):
+        check("the old one is in the trash, the new one is not", [v[3] for v in DRIVE.values() if v[0] == "Eco-Concrete"] == [True, False] and DRIVE[now()[2]][2].endswith(b"two.pdf"))
+    snap("file-registered")
+    sql("update app.entries set pay_status = 'verified' where pay_trx = 'FILETRX999'")
+    page.reload(); page.wait_for_selector(".registered .gotfile")
+    check("a confirmed payment locks it", see("Locked, because your payment is confirmed") and page.locator(".registered .fb-pick").count() == 0)
+    switch("admin@x.com")
+    page.goto(SITE + "#/organiser/contests/concrete/form"); page.reload()
+    page.wait_for_selector("[data-file]")
+    check("the admin sees the file, with links into the Drive", now()[2] in page.get_attribute("[data-file] a", "href") and "drive/folders/" in page.get_attribute("a:has-text('Open the folder')", "href") and "1 with a confirmed payment" in page.inner_text(".filelist"))
+    snap("admin-files")
+    page.click("[data-file] >> text=Manage")
+    page.click("text=Unlock file"); page.wait_for_selector("text=Lock it again")
+    snap("admin-unlock")
+    switch("filer@x.com")
+    page.goto(SITE + "#/contest/concrete"); page.reload()
+    page.wait_for_selector(".registered .fb-pick", state="attached")
+    check("the person can send it again, once", see("again, once"))
+    page.set_input_files(".registered .fb-pick", pdf("three.pdf"))
+    page.wait_for_selector(".registered .gotfile")
+    check("and then it is locked again", now()[0] == "three.pdf" and page.locator(".registered .fb-pick").count() == 0)
+    switch("admin@x.com")
+    page.goto(SITE + "#/organiser"); page.reload()
+    tab("Ambassadors")
     page.click(".chip:has-text('Applications')")
     page.click(".applicant >> button:text-is('Select')")
     page.wait_for_selector(".applicant .status.verified")
     check("an applicant is selected", sql("select choice from app.applications")[0] == "yes")
+    check("with the photo beside the name", page.get_attribute(".applicant .ap-photo", "src").startswith("data:image/jpeg") and "drive.google.com/file" in page.get_attribute(".applicant a:has-text('Photo in Drive')", "href"))
     snap("admin-applications")
     tab("Settings")
     open_access()
@@ -1282,24 +1405,33 @@ with sync_playwright() as p:
 
     switch("cv@x.com")
     page.click(".call")
-    check("nobody is asked for a photo yet, and the new text shows", see("Event T-shirt") and page.locator("text=Submit your photo").count() == 0)
+    check("nobody is asked for a photo yet, and the new text shows", see("Event T-shirt"))
     sql("update app.call_setup set closes_at = now() - interval '1 minute'")
     switch("admin@x.com")
     page.wait_for_selector("#tab-organiser:visible")
     page.click("#tab-organiser")
     tab("Ambassadors")
+    sql("insert into app.files (profile, place, field, name, drive_name, state, size, drive_id, folder_id) select number, 'call', 'photo', 'x.jpg', 'x', 'here', 10, 'left-over', 'f' from app.profiles where email = 'filer@x.com'")
+    DRIVE["left-over"] = ["Ambassador photos", "x", b"", False]
+    page.reload(); page.wait_for_selector("text=Publish the results")
     page.click("text=Publish the results")
     page.click("text=Press again to publish")
     check("the results are published", see("Results are published") and sql("select count(*) from app.ambassadors where code = 'NUSRAT-BUET'")[0] == 1)
+    page.click("text=Delete 1 photo"); page.click("text=Press again to delete")
+    page.wait_for_function("() => !document.querySelector('#app').textContent.includes('were not selected: ')")
+    check("photos of people who were not selected are deleted, the others stay", sql("select count(*) from app.files where place = 'call' and state = 'here'")[0] == 1 and (os.environ.get("DRIVE") or DRIVE["left-over"][3]))
     page.goto(SITE + "#/organiser/more/history")
     page.reload()
     page.wait_for_selector(".hx-row")
-    check("history says it in words", "Published the ambassador results" in page.inner_text("#history") and "Applied as campus ambassador" in page.inner_text("#history"))
+    said = page.inner_text("#history")
+    page.click("button:text-is('Next')")
+    page.wait_for_function("t => document.querySelector('#history').innerText !== t && document.querySelector('.hx-row')", arg=said)
+    said += page.inner_text("#history")
+    check("and says a file was sent, not its number", "Sent a new file\n" in said and "File unlocked" in said and "File locked" not in said)
+    check("history says it in words", "Published the ambassador results" in said and "Applied as campus ambassador" in said)
     switch("cv@x.com")
     page.click(".call")
     check("the person is told", see("You are selected as a campus ambassador"))
-    href = page.get_attribute("a.button:has-text('Submit your photo')", "href")
-    check("the photo button has the person's ID", re.search(r"entry\.1=CEL-\d{5}$", href) is not None)
     snap("selected")
     page.click("#tabs >> text=Schedule")
     snap("schedule")

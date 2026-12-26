@@ -122,7 +122,8 @@ var CONFIG = {
       about: "Show a working project to the judges. Placeholder description for the demo.",
       rules: ["1 to 4 members", "Bring your own equipment"],
       fields: [{ id: "title", label: "Project title", required: true },
-               { id: "power", label: "Do you need a power socket?", required: true, options: ["Yes", "No"] }] }
+               { id: "power", label: "Do you need a power socket?", required: true, options: ["Yes", "No"] },
+               { id: "sheet", label: "Project summary", required: true, file: true, placeholder: "One page, PDF" }] }
   ],
   // The starting list. The live site reads its list from the database (app.universities).
   universities: [

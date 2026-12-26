@@ -138,12 +138,6 @@ ul.plain li { display: flex; justify-content: space-between; align-items: center
   .numrow .number { font-size: 14px; letter-spacing: -.3px; }
   .numrow button { width: 52px; padding: 9px 2px; font-size: 14px; }
 }
-@media (min-width: 761px) {
-  .numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
-  .numbers legend { margin-bottom: 10px; }
-  .numbers > .error { grid-column: 1 / -1; margin: 0; }
-  .numrow { margin: 0; }
-}
 
 /* The end of the payment step: Register, Back to details, and Cancel away from both. */
 .payend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
@@ -322,10 +316,10 @@ button.ccard:hover { border-color: var(--cobalt); }
 .contest-page .cols > * { flex: none; }
 .contest-page .registered form { max-width: 440px; }
 @media (min-width: 761px) {
-  .signup .paybox { margin-top: 0; }
-  .signup form, .signup .paybox { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: start; }
-  .signup form > p, .signup form > .paybox, .signup form > button, .signup form > .timer, .signup form > .payend, .signup .paybox > .payto, .signup .paybox > p, .signup .paybox > .choice { grid-column: 1 / -1; }
-  .signup form > button { justify-self: start; min-width: 220px; }
+  /* One question under another, in a column that sits in the middle of the card. Only things that are the same kind go side by side. */
+  .signup > * { max-width: var(--column, 640px); margin-left: auto; margin-right: auto; }
+  .signup .mates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: start; }
+  .signup form > button { min-width: 220px; }
 }
 
 /* Schedule */

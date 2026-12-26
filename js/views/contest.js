@@ -14,6 +14,8 @@
       seg.about ? h("p", null, seg.about) : null,
       h("dl", { class: "facts" }, facts.map(function (x) { return [h("dt", null, x[0]), h("dd", null, x[1])]; })),
       same.length ? h("p", { class: "hint" }, h("b", null, "At the same time: "), same.join(", ") + ".") : null,
+      (seg.fields || []).some(function (f) { return f.file && !f.off; }) ? h("p", { class: "joined-note" }, h("b", null, "Have this ready before you register: "),
+        seg.fields.filter(function (f) { return f.file && !f.off; }).map(function (f) { return f.label + (f.placeholder ? " (" + f.placeholder + ")" : ""); }).join(", ") + ". You send it while signing up.") : null,
       seg.rules && seg.rules.length
         ? [h("h3", null, "Rules"), h("ul", null, seg.rules.map(function (r) { return h("li", null, r); }))]
         : null);

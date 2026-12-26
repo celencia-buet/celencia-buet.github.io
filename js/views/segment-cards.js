@@ -54,10 +54,22 @@
         (until ? " Closes " + until + "." : "")));
   }
 
+  // The files they sent. They can be replaced until the payment is confirmed, or once after the admin unlocks them.
+  function files(app, seg, r) {
+    var store = app.store;
+    return (seg.fields || []).filter(function (f) { return f.file && !f.off; }).map(function (f) {
+      var x = store.file((r.info || {})[f.id]), locked = store.fileLocked(r);
+      if (locked || !(r.filesOpen || store.canEditAnswers()))
+        return x ? C.ui.fileKept(f.label + ": we have it", x, locked ? "Locked, because your payment is confirmed. If it is the wrong one, contact the organisers." : "") : null;
+      return [r.filesOpen ? C.ui.h("p", { class: "joined-note" }, "You can send " + f.label + " again, once. The new one takes the place of the old one.") : null,
+        C.views.sendBox(app, seg, f, function () { C.ui.toast("We have your new file"); app.render(); })];
+    });
+  }
+
   // The leader (or solo participant) can change contest answers until the cutoff date.
   function answerEditor(app, seg, r) {
     var h = C.ui.h;
-    if (!(seg.fields || []).length) return null;
+    if (!(seg.fields || []).some(function (f) { return !f.off && !f.file; })) return null;
     if (!app.store.canEditAnswers()) return h("p", { class: "hint" }, "To change your answers, contact the organisers.");
     var close = function () { app.session.editingAnswers = false; };
     if (!app.session.editingAnswers) {
@@ -66,7 +78,7 @@
         h("p", { class: "hint" }, "You can change these until " + C.text.date(app.config.editAnswersUntil) + "."));
     }
     return h("div", null,
-      app.form(C.views.infoFields(seg, r.info), "Save answers", function (d) {
+      app.form(C.views.infoFields(seg, r.info, app, true), "Save answers", function (d) {
         return C.then(app.store.updateAnswers(app.session.me, r.id, C.views.infoValues(seg, d)), function (res) {
           if (res.ok) close();
           return res;
@@ -95,6 +107,7 @@
       r.teamName ? joinedNote(app, seg, r) : null,
       r.teamName ? memberList(app, r, isLeader && !locked) : null,
       app.store.infoText(r) ? h("p", null, app.store.infoText(r)) : null,
+      isLeader ? files(app, seg, r) : null,
       isLeader ? answerEditor(app, seg, r) : null,
       p.status === "pending" && !p.owed ? h("p", { class: "hint" }, "The organisers are checking the payment.") : null,
       p.status === "verified" ? h("p", null, "You are confirmed for this contest.") : null,

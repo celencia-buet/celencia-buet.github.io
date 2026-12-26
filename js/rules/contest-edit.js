@@ -53,7 +53,9 @@
       else if (seats !== null && seats < use.taken) e.seats = use.taken + " are already taken. Use " + use.taken + " or more.";
       d.fields.forEach(function (f, i) {
         var n = f.list ? options(f).length : 2;
-        if (!f.label.trim()) e["q" + i] = "Write the question, or remove it.";
+        var was = (seg.fields || []).find(function (x) { return x.id === f.id; });
+        if (was && use.answers[f.id] && !!was.file !== !!f.file) e["q" + i] = "People have answered this, so it cannot change between a file and words. Stop asking it and add a new question.";
+        else if (!f.label.trim()) e["q" + i] = "Write the question, or remove it.";
         else if (n < 2 || n > 40) e["q" + i] = "Give 2 to 40 choices, one on each line.";
       });
       if (Object.keys(e).length) return C.result.fields(e);
@@ -61,6 +63,7 @@
         type: d.type, max_members: most, fee: fee, seats: seats, fields: d.fields.map(function (f) {
           var x = { id: f.id, label: C.text.collapse(f.label), required: !!f.required };
           if (f.list) x.options = options(f);
+          if (f.file) x.file = true;
           if (f.off) x.off = true;
           if (f.placeholder) x.placeholder = f.placeholder;
           return x;

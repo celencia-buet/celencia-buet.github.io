@@ -15,6 +15,9 @@ function setup(count, config = CONFIG) {
   return { s, ids };
 }
 
+C.FAKE_SEND = 0;
+const sendPhoto = (s, who) => s.sendFile(who, "call", "photo", "Photo", { name: "me.jpg", size: 1000, type: "image/jpeg" });
+
 test("phone formats collapse to one value", () => {
   for (const p of ["01712345678", "+880 1712-345678", "8801712345678", "০১৭১২৩৪৫৬৭৮"])
     assert.strictEqual(C.text.phone(p), "+8801712345678");
@@ -476,7 +479,7 @@ test("receiving: the proposed split is even, keeps universities together and cut
   assert.deepStrictEqual(few.map((p) => [p.university, p.from]), [["BUET", 0]]);
 });
 
-test("the ambassador call: open between its dates, one application each, results only when published", () => {
+test("the ambassador call: open between its dates, one application each, results only when published", async () => {
   const { s, ids: [a, b] } = setup(2);
   const early = new Date("2026-12-31T23:59:00+06:00"), open = new Date("2027-01-07T23:00:00+06:00"), late = new Date("2027-01-08T00:01:00+06:00");
   const answer = { year: "2nd", department: "Civil Engineering", facebook: "facebook.com/a", same_whatsapp: "yes", role: "None", before: "No", reach: "Under 50", why: "I know every batch well" };
@@ -484,6 +487,8 @@ test("the ambassador call: open between its dates, one application each, results
   assert.equal(s.callDates().range, "1 to 7 Jan");
   assert.ok(!s.applyAmbassador(a, answer, early).ok && !s.applyAmbassador(a, answer, late).ok);
   assert.ok(s.applyAmbassador(a, { year: "", why: "Hi" }, open).errors.year && s.applyAmbassador(a, { year: "", why: "Hi" }, open).errors.why);
+  assert.ok(s.applyAmbassador(a, answer, open).errors.photo);
+  await sendPhoto(s, a); await sendPhoto(s, b);
   assert.ok(s.applyAmbassador(a, answer, open).ok && s.applyAmbassador(b, answer, open).ok);
   assert.ok(s.applyAmbassador(a, Object.assign({}, answer, { year: "3rd" }), open).ok);
   assert.equal(s.callAdmin().list.length, 2);
@@ -491,15 +496,15 @@ test("the ambassador call: open between its dates, one application each, results
   assert.ok(s.chooseApplicant(a, "yes").ok);
   assert.equal(s.myCall(a, late).result, null);
   assert.ok(!s.publishCall(50, open).ok);
-  assert.ok(s.setForm("call", "https://docs.google.com/forms/d/e/x/viewform?entry.1=CELID").ok);
-  assert.ok(!s.myCall(a, open).formUrl && !s.myCall(a, late).formUrl, "nobody is asked for a photo before the results");
   assert.equal(s.publishCall(50, late).selected, 1);
   assert.deepEqual([a, b].map((x) => s.myCall(x, late).result), ["yes", "no"]);
-  assert.deepEqual([a, b].map((x) => !!s.myCall(x, late).formUrl), [true, false], "only a selected person is asked for a photo");
+  assert.deepEqual(s.spare().map((f) => f.userId), [b], "only the photo of the person who was not selected is to be deleted");
+  assert.equal(s.dropPhotos().count, 1);
+  assert.ok(s.myFile(a, "call", "photo") && !s.myFile(b, "call", "photo"));
   assert.equal(s.ambassadorFor(a).limit, 50);
   assert.ok(!s.chooseApplicant(b, "yes").ok);
 });
-test("the ambassador questions: what is missing is named, and links are only real ones", () => {
+test("the ambassador questions: what is missing is named, and links are only real ones", async () => {
   const { s, ids: [a] } = setup(1), open = new Date("2027-01-03T10:00:00+06:00");
   const good = { year: "4th", department: "Other", department_other: " Mechanical  Engineering ", facebook: "www.facebook.com/a.b", linkedin: "linkedin.com/in/a",
     whatsapp: "01812-345678", role: "Executive", post: "Treasurer", club: "ASCE", before: "Yes", before_text: "Robo Fest", reach: "50 to 150", why: "I know every batch well" };
@@ -515,6 +520,7 @@ test("the ambassador questions: what is missing is named, and links are only rea
   assert.deepEqual(wrong({ post: "" }), ["post"]);
   assert.deepEqual(wrong({ post: "", role: "Member" }), []);
   assert.deepEqual(wrong({ club: "", before_text: "", role: "None", before: "No" }), []);
+  await sendPhoto(s, a);
   assert.ok(s.applyAmbassador(a, good, open).ok);
   const x = s.myCall(a, open).answers;
   assert.deepEqual([x.department, x.facebook, x.whatsapp], ["Mechanical Engineering", "https://www.facebook.com/a.b", "+8801812345678"]);
@@ -590,4 +596,37 @@ test("codes: money back later is the full fee, no time limit, and nobody is refu
   assert.equal(row[12], "To decide");
   seg.seats = 5; s.setCodeMode("later", null, "We will announce any money back.");
   assert.equal(s.holdRegistration(s.state.users[0].id, "quiz", { info: {}, memberIds: [], refCode: "" }).hold.free, false);   // a seat limit keeps the clock
+});
+
+// ---------------------------------------------------------------- files (23-files.sql)
+test("files: needed before paying, replaced until confirmed, then locked until unlocked once", async () => {
+  const { cfg, s } = editable(), me = s.state.users[5].id, to = s.numbers("showcase")[0];
+  const send = (name) => s.sendFile(me, "showcase", "sheet", "Project summary", { name, size: 2e6, type: "application/pdf" });
+  const entry = { teamName: "Filers", memberIds: [], refCode: "", info: { title: "T", power: "Yes", sheet: "made-up" } };
+  assert.equal(s.holdRegistration(me, "showcase", entry).errors.info_sheet, "Send this file first.");
+  await send("one.pdf");
+  assert.ok(s.holdRegistration(me, "showcase", entry).ok);
+  const reg = s.registerHeld(me, "showcase", entry, { paidTo: to.method + "|" + to.number, sender: "01712345678", trxId: "FILES00001" }).reg;
+  await send("two.pdf");
+  assert.equal(s.file(reg.info.sheet).name, "two.pdf");
+  assert.equal(s.filesOf("showcase").length, 1);
+  s.setPaymentStatus(reg.id, "verified");
+  assert.ok(!(await send("three.pdf")).ok);
+  s.unlockFiles(reg.id, true);
+  assert.ok((await send("three.pdf")).ok && s.file(reg.info.sheet).name === "three.pdf");
+  assert.ok(!(await send("four.pdf")).ok);
+  assert.ok(s.updateAnswers(me, reg.id, { title: "New", power: "No" }, new Date("2027-01-20T00:00:00+06:00")).ok);
+  assert.deepEqual([reg.info.title, s.file(reg.info.sheet).name], ["New", "three.pdf"]);
+  const rows = s.fileRows("showcase");
+  assert.deepEqual(rows[0].slice(-1), ["Project summary"]);
+  assert.deepEqual([rows[1][4], rows[1].slice(-1)[0]], ["Confirmed", me + " " + s.user(me).name + ", Project summary.pdf"]);
+  const seg = cfg.segments.find((x) => x.id === "showcase"), d = typed(seg);
+  d.fields.forEach((f, i) => { f.file = !!seg.fields[i].file; });
+  assert.ok(s.saveContest("showcase", d, false).ok && seg.fields[2].file);
+  d.fields[2].file = false;
+  assert.ok(s.saveContest("showcase", d, false).errors.q2);
+});
+test("a link to a file in the Drive", () => {
+  assert.equal(C.driveLink({ driveId: "a/b" }), "https://drive.google.com/file/d/a%2Fb/view");
+  assert.equal(C.driveLink(null), "");
 });

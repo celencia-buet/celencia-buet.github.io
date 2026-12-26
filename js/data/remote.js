@@ -39,6 +39,9 @@
 
   function second(p) { return p ? { method: p.method, sender: p.sender, trxId: p.trx, to: p.to, amount: p.amount } : null; }
 
+  // Emptied, not replaced: the rules hold on to this same object.
+  function clearFiles(state) { Object.keys(state.files).forEach(function (k) { delete state.files[k]; }); }
+
   // What a participant may see: their profile, their entries and their teammates' IDs.
   function fromMyPage(state, d) {
     var users = {}, me = d.profile && profile(d.profile);
@@ -54,10 +57,12 @@
                submit: e.submit_url ? { url: e.submit_url, closes: e.submit_until } : null,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount, to: p.to || "",
-                 discount: p.discount || 0, later: !!p.later, owed: p.owed || 0, second: second(p.second), numbers: p.numbers || [] } };
+                 discount: p.discount || 0, later: !!p.later, owed: p.owed || 0, second: second(p.second), numbers: p.numbers || [] }, filesOpen: !!p.files_open };
     });
     state.users = Object.keys(users).map(function (k) { return users[k]; });
     state.myAmbassador = d.ambassador || null;
+    clearFiles(state);
+    (d.files || []).forEach(function (f) { state.files[f.id] = { id: f.id, userId: me.id, place: f.place, field: f.field, name: f.name, size: f.size }; });
     return me;
   }
 
@@ -69,7 +74,7 @@
                hasToken: !!e.has_token,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: e.pay_status, method: e.pay_method, sender: e.pay_sender, trxId: e.pay_trx, amount: e.pay_amount,
-                          to: e.pay_to || "", discount: e.discount || 0, later: !!e.later, owed: e.owed || 0, second: second(e.pay2) } };
+                          to: e.pay_to || "", discount: e.discount || 0, later: !!e.later, owed: e.owed || 0, second: second(e.pay2) }, filesOpen: !!e.files_open };
     });
   }
 
@@ -162,7 +167,8 @@
         var applied = call("admin_applications").catch(function () { return null; });   // missing before 18-ambassador-call.sql
         var forms = call("admin_forms").catch(function () { return null; });
         var numbers = call("admin_numbers").catch(function () { return null; });   // missing before 20-payments.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms, numbers]).then(function (r) {
+        var files = call("admin_files").catch(function () { return null; });   // missing before 23-files.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms, numbers, files]).then(function (r) {
           state.noNumbers = !r[10];
           state.discount = r[10] ? r[10].discount : 0;
           state.numbers = {};
@@ -179,6 +185,12 @@
           store.staff = r[1];
           state.newUnis = r[2];
           state.lastBackup = r[5];
+          state.noFiles = !r[11];
+          state.driveUrl = (r[11] && r[11].url) || "";
+          clearFiles(state);
+          ((r[11] || {}).files || []).forEach(function (f) {
+            state.files[f.id] = { id: f.id, userId: f.who, place: f.place, field: f.field, name: f.name, driveName: f.drive_name, size: f.size, driveId: f.drive, folder: f.folder, thumb: f.thumb || "" };
+          });
           return null;
         });
       }
@@ -212,7 +224,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (22-contest-editor.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (23-files.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
@@ -269,6 +281,49 @@
         return store.load(view).then(function () { return res; }, function () { return res; });
       });
     };
+    // Files (23-files.sql, js/data/drive.js): a ticket from the database, the file to the Drive, the Drive's proof to the database.
+    // Only then is the old file put in the trash. If that last step fails it only leaves an extra file in the Drive.
+    function unreachable() { return C.result.message("Could not reach Google Drive. Check your internet and try again."); }
+    store.sendFile = function (me, place, field, label, file) {
+      return Promise.all([call("file_ticket", { place: place, field: field, file_name: file.name, size: file.size }), place === "call" ? C.thumb(file) : ""]).then(function (r) {
+        return C.askDrive(r[0], file).then(function (got) {
+          if (!got.ok) return C.result.message(got.error);
+          return call("file_received", { file: r[0].id, drive_id: got.file, folder_id: got.folder, size: got.size, proof: got.proof, thumb: r[1] || null }).then(function (trash) {
+            if (trash) C.askDrive(trash).catch(function () { /* an extra file stays */ });
+            var old = store.myFile(me, place, field), reg = state.regs.find(function (x) { return x.leaderId === me && x.segmentId === place; });
+            if (old) delete state.files[old.id];
+            state.files[r[0].id] = { id: r[0].id, userId: me, place: place, field: field, name: file.name, size: got.size };
+            if (reg) { reg.info = Object.assign({}, reg.info); reg.info[field] = r[0].id; reg.filesOpen = false; }
+            return C.result.ok({ file: state.files[r[0].id] });
+          }, missing);
+        }, function (e) { C.report("A file could not reach the Drive", "Could not reach Google Drive.", e); return unreachable(); });
+      }, missing);
+    };
+    store.unlockFiles = function (entry, open) { return change("admin_unlock_files", { entry: entry, is_open: open }); };
+    store.setDrive = function (url, key) { return change("admin_set_drive", { url: url, key: key }); };
+    store.checkDrive = function () {
+      return call("admin_drive_ping").then(function (t) {
+        return C.askDrive(t).then(function (got) {
+          if (!got.ok) return C.result.message(/not allowed/.test(got.error) ? "The Drive answered, but the KEY is not the same. Paste it again." : got.error);
+          if (!got.proof) return C.result.message("The script in Google is an older version. Paste the newest one and deploy a new version.");
+          return call("admin_drive_pong", { id: t.id, proof: got.proof }).then(function (good) { return good ? C.result.ok() : C.result.message("The Drive's answer was not right. Paste the KEY again."); });
+        }, unreachable);
+      }).catch(missing);
+    };
+    store.dropPhotos = function () {
+      var n = 0;
+      function next() {
+        return call("admin_drop_photos").then(function (t) {
+          if (!t) return n;
+          return C.askDrive(t).then(function (got) {
+            if (!got.ok) throw { code: "P0001", message: got.error };
+            return call("admin_photos_dropped", { t: t.t, s: t.s, proof: got.proof }).then(function (k) { n += k; return k ? next() : n; });
+          });
+        });
+      }
+      return next().then(function () { return store.load(view); }).then(function () { return C.result.ok({ count: n }); }, missing);
+    };
+
     // null while 20-payments.sql has not been run.
     store.setNumber = function (seg, method, number, shown) { return change("admin_set_number", { contest: seg, method: method || null, number: number, is_shown: shown !== false }); };
     store.removeNumber = function (seg, method, number) { return change("admin_remove_number", { contest: seg, method: method, number: number }); };

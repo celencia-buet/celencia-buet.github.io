@@ -36,6 +36,7 @@
   function show(key, v) {
     if (v === null || v === undefined || v === "") return "empty";
     if (key === "code_mode") return v === "later" ? "money back later" : "money off now";
+    if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)) return "a file";
     if (v === true) return "yes";
     if (v === false) return "no";
     if (/phone|sender|pay_to/.test(key) && /^\+880/.test(v)) return C.text.localPhone(v);
@@ -88,12 +89,15 @@
         else if (o.pay_status !== n.pay_status) add({ about: about(n.contest_id, n.team_name, n.pay_trx),
           what: n.pay_status === "pending" ? "Payment moved back to checking" : "Payment " + STATUS[n.pay_status],
           tone: n.pay_status === "verified" ? "yes" : n.pay_status === "rejected" ? "no" : "" });
-        var other = (again ? [] : pay).concat(diff(o, n, ["team_name", "ref_code"]));
+        var sent = false, other = (again ? [] : pay).concat(diff(o, n, ["team_name", "ref_code"]));
         if (o.contest_id === n.contest_id) Object.keys(Object.assign({}, o.info, n.info)).forEach(function (k) {
           var a = (o.info || {})[k] || "", b = (n.info || {})[k] || "";
-          if (a !== b) other.push(["Answer: " + k, show(k, a), show(k, b)]);
+          if (a === b) return;
+          if (show(k, b) === "a file") { sent = true; add({ what: a ? "Sent a new file" : "Sent a file", about: about(n.contest_id, n.team_name) }); }
+          else other.push(["Answer: " + k, show(k, a), show(k, b)]);
         });
         if (other.length) add({ what: "Entry changed", about: about(n.contest_id, n.team_name), diff: other });
+        if (!!o.files_open !== !!n.files_open && !sent) add({ what: n.files_open ? "File unlocked" : "File locked again", about: about(n.contest_id, n.team_name) });
         if (o.contest_id !== n.contest_id) add({ what: "Moved to another contest", about: n.team_name || name(n.leader), diff: [["Contest", contestName(o.contest_id), contestName(n.contest_id)]] });
         if (o.leader !== n.leader) add({ what: "Leader changed", about: about(n.contest_id, n.team_name), diff: [["Leader", name(o.leader), name(n.leader)]] });
       },

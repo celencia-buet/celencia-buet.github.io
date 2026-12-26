@@ -20,6 +20,7 @@
     admin_data: "The admin page could not load", apply_ambassador: "An ambassador application could not be saved",
     admin_save_contest: "A contest could not be saved", admin_set_code_mode: "The code switch could not be saved",
     hold_registration: "Registration details could not be checked", register_held: "Registering did not go through",
+    file_ticket: "A file could not be sent", file_received: "A file reached the Drive but was not saved here",
     admin_publish_call: "The ambassador results could not be published", admin_backup: "The backup could not be made" };
   var PAGES = { "": "Home", contests: "Contests", ambassador: "Call for ambassadors", schedule: "Schedule", notices: "Notices", signin: "Sign in", pass: "My pass",
     receive: "Scan screen", "truss/desk": "Truss desk", "truss/station": "Test station", board: "Big screen", organiser: "Admin, Home" };

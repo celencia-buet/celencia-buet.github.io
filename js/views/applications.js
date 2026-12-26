@@ -16,7 +16,7 @@
     }
     box.addEventListener("input", say);
     say();
-    return h("section", { class: "sheet formbox" }, h("h2", null, "Google Form"), h("p", { class: "hint" }, text),
+    return h("section", { class: "sheet formbox" }, h("h2", null, "Google Form link"), h("p", { class: "hint" }, text),
       app.form([field, state], "Save link", function (d) { return app.store.setForm(key, d.form_url); }, "Form link saved"));
   };
 
@@ -26,8 +26,7 @@
     var places = h("input", { type: "number", min: 1, value: C.views.organiserState(app).codes.places || 50, class: "uses", "aria-label": "Places on each code" });
     places.addEventListener("input", function () { C.views.organiserState(app).codes.places = places.value; });
     return h("section", { class: "sheet" }, h("h2", null, "Publish results"),
-      h("p", { class: "hint" }, "Nobody sees your choices until you publish. Then everyone sees their own result, and each selected person gets a code and is asked for a photo."),
-      d.formUrl ? null : h("p", { class: "hint" }, "There is no photo form yet. Add its link under Page and photo form."),
+      h("p", { class: "hint" }, "Nobody sees your choices until you publish. Then everyone sees their own result, and each selected person gets a code."),
       state !== "review" ? h("p", { class: "joined-note" }, "You can publish after the last day, " + dates.last + ".")
         : [h("p", null, h("b", null, chosen), " selected" + (waiting ? ". " + waiting + " not decided yet, they will see that they were not selected." : ".")),
           h("label", null, "Places on each code"),
@@ -66,7 +65,7 @@
   }
 
   function person(app, a, published, redraw) {
-    var h = C.ui.h, x = a.answers || {};
+    var h = C.ui.h, x = a.answers || {}, photo = app.store.myFile(a.id, "call", "photo");
     var link = function (href, label) {
       return /^https:\/\//.test(href || "") ? h("a", { class: "button quiet small", href: href, target: "_blank", rel: "noopener" }, label) : null;
     };
@@ -84,7 +83,7 @@
       return b;
     };
     return h("article", { class: "applicant", "data-applicant": a.id },
-      h("div", { class: "ap-head" },
+      h("div", { class: "ap-head" }, photo && photo.thumb ? h("img", { class: "ap-photo", src: photo.thumb, alt: "Photo of " + a.name }) : null,
         h("div", null, h("b", null, a.name), " ", h("span", { class: "idchip" }, a.id),
           h("p", { class: "hint" }, a.university), h("p", { class: "hint" }, C.text.localPhone(a.phone) + ", " + a.email)),
         a.choice ? h("span", { class: "status " + (a.choice === "yes" ? "verified" : "rejected") }, a.choice === "yes" ? "Selected" : "Not selected")
@@ -92,8 +91,20 @@
       h("ul", { class: "tags" }, tags.map(function (t) { return h("li", null, t); }), x.before === "Yes" ? h("li", { class: "on" }, "Ambassador before") : null),
       x.before === "Yes" ? h("p", { class: "hint" }, "Before: " + x.before_text) : null,
       h("p", { class: "ap-why" }, a.why),
-      h("div", { class: "row ap-links" }, link("https://wa.me/" + (x.whatsapp || a.phone).replace("+", ""), "WhatsApp"), link(x.facebook, "Facebook"), link(x.linkedin, "LinkedIn")),
+      h("div", { class: "row ap-links" }, link("https://wa.me/" + (x.whatsapp || a.phone).replace("+", ""), "WhatsApp"), link(x.facebook, "Facebook"), link(x.linkedin, "LinkedIn"), link(C.driveLink(photo), "Photo in Drive")),
       published ? null : h("div", { class: "row" }, pick("yes", "Select", "ok"), pick("no", "Not this time", "no")));
+  }
+
+  // The people who were not selected were promised that their photo is deleted.
+  function sparePhotos(app, redraw) {
+    var h = C.ui.h, n = app.store.spare().length;
+    if (!n) return null;
+    var b = C.ui.confirmButton("Delete " + n + (n === 1 ? " photo" : " photos"), function () {
+      b.disabled = true;
+      b.textContent = "Deleting...";
+      C.then(app.store.dropPhotos(), function (res) { C.ui.toast(res.ok ? "Deleted. They are in the Drive's trash for 30 days." : Object.values(res.errors)[0]); redraw(); });
+    });
+    return h("div", { class: "joined-note" }, h("p", null, "Photos of people who were not selected: ", h("b", null, n), ". The form promises to delete them. First add a code for anyone you still want to include."), b);
   }
 
   C.views.applications = function (app) {
@@ -110,7 +121,7 @@
         .map(function (x) { return h("div", null, h("b", null, x[0]), h("span", null, x[1])); })));
       publish.replaceChildren(published ? h("section", { class: "sheet" }, h("h2", null, "Results are published"),
         h("p", null, "To include someone else, add a code for them under Codes. If they applied, they then see that they are selected."),
-        h("p", null, "Each selected person's page now asks for a photo. Look in the photo form's responses to see who has sent one.")) : publishBox(app, d, count("yes")));
+        sparePhotos(app, draw)) : publishBox(app, d, count("yes")));
       var shown = d.list.filter(function (a) { return pages.filter === "all" || (pages.filter === "none" ? !a.choice : a.choice === pages.filter); });
       shown = shown.filter(function (a) { return FILTERS.every(function (f) { return !pages.by[f[0]] || f[2](a) === pages.by[f[0]]; }); });
       var narrowed = FILTERS.some(function (f) { return pages.by[f[0]]; });
@@ -119,10 +130,10 @@
         d.list.length ? C.ui.button("Download list", function () {
           C.views.downloadCsv(app, "celencia-ambassador-applications.csv", function () {
             return store.toCsv([["CEL ID", "Name", "University", "Department", "Year", "Phone", "WhatsApp", "Email", "Facebook", "LinkedIn", "Club role", "Post", "Club",
-              "Ambassador before", "Where", "Can reach", "Why", "Choice"]].concat(d.list.map(function (a) {
+              "Ambassador before", "Where", "Can reach", "Why", "Photo", "Choice"]].concat(d.list.map(function (a) {
               var x = a.answers || {};
               return [a.id, a.name, a.university, x.department || "", a.year, C.text.localPhone(a.phone), C.text.localPhone(x.whatsapp || a.phone), a.email,
-                x.facebook || "", x.linkedin || "", x.role || "", x.post || "", x.club || "", x.before || "", x.before_text || "", x.reach || "", a.why, a.choice === "yes" ? "Selected" : a.choice === "no" ? "Not selected" : ""];
+                x.facebook || "", x.linkedin || "", x.role || "", x.post || "", x.club || "", x.before || "", x.before_text || "", x.reach || "", a.why, C.driveLink(store.myFile(a.id, "call", "photo")), a.choice === "yes" ? "Selected" : a.choice === "no" ? "Not selected" : ""];
             })));
           });
         }, "quiet small") : null),
@@ -156,7 +167,6 @@
           area("phones", "Contact people", "Name and number, one on each line. Everyone who opens the page can see these.", 3)],
           "Save the page", function (d) { return app.store.setCallPage(d); }, "Page saved"),
         h("div", { class: "row" }, C.ui.button("See the page", function () { app.go("#/ambassador"); }, "quiet small"))),
-      C.views.formBox(app, "call", "For the photo. Only selected people see it, after you publish the results, so it can wait until then."),
       app.store.callState() === "done" ? null : datesBox(app));
   };
 })(globalThis.Celenica = globalThis.Celenica || {});

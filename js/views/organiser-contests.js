@@ -70,12 +70,38 @@
         function (d) { return store.setNumber(seg.id, d.method, d.number, true); }, "Number added"));
   }
 
+  // The files people sent for this contest, as they are in the Drive.
+  function filesBox(app, seg) {
+    var h = C.ui.h, store = app.store, STATE = { verified: "Confirmed", pending: "Being checked", rejected: "Rejected", none: "Not registered yet" };
+    var asks = (seg.fields || []).some(function (f) { return f.file; }), list = store.filesOf(seg.id), at = C.views.organiserState(app);
+    var form = h("details", { class: "sheet oldform", open: !!store.formUrl(seg.id) }, h("summary", null, "Use a Google Form instead"),
+      C.views.formBox(app, seg.id, "Only if something has to be collected later or outside the site. The person who registered sees a Submit your file button once the payment is confirmed."));
+    if (!asks) return h("div", { class: "stack" }, h("section", { class: "sheet" }, h("h2", null, "Files"),
+      h("p", null, "This contest does not ask for a file. To ask for one, add a question answered by ", h("b", null, "Sending a file"), " under Details and form.")), form);
+    var folder = (list.filter(function (f) { return f.folder; }).slice(-1)[0] || {}).folder;
+    var confirmed = list.filter(function (f) { return f.status === "verified"; }).length;
+    var page = C.ui.paged(list, at.files || (at.files = { page: 0 }), app.render);
+    return h("div", { class: "stack" }, h("section", { class: "sheet filelist" },
+      h("div", { class: "sheet-head" }, h("h2", null, "Files"), h("div", { class: "row" },
+        folder ? h("a", { class: "button small", href: "https://drive.google.com/drive/folders/" + encodeURIComponent(folder), target: "_blank", rel: "noopener" }, "Open the folder in Drive") : null,
+        C.ui.button("List for the checkers", function () { C.views.downloadCsv(app, "celencia-" + seg.id + "-files.csv", function () { return store.toCsv(store.fileRows(seg.id)); }); }, "quiet small"))),
+      store.driveUrl() ? null : h("p", { class: "joined-note" }, "Your Google Drive is not connected, so nobody can send a file. ", C.ui.button("Connect it", function () { app.tab("more", "drive"); }, "small")),
+      h("p", { class: "hint" }, "Share this contest's folder with the checking team. The list has a link to each file and says who is confirmed, so they can skip the rest."),
+      h("p", null, h("b", null, list.length), list.length === 1 ? " file, " : " files, ", h("b", null, confirmed), " with a confirmed payment"),
+      page.items.map(function (f) {
+        return h("div", { class: "setrow", "data-file": f.userId }, h("div", null, h("b", null, f.driveName), h("small", null, (f.reg && f.reg.teamName ? "Team " + f.reg.teamName + ", " : "") + C.fileSize(f.size))),
+          h("div", { class: "row" }, h("span", { class: "status " + (f.status === "none" ? "tba" : f.status) }, STATE[f.status]),
+            C.driveLink(f) ? h("a", { class: "button quiet small", href: C.driveLink(f), target: "_blank", rel: "noopener" }, "Open") : null,
+            f.reg ? C.ui.button("Manage", function () { app.go("#/manage/entry/" + f.reg.id); }, "quiet small") : null));
+      }), page.nav), form);
+  }
+
   function page(app, seg, numbers, part) {
     var h = C.ui.h, store = app.store;
     // The queue screens belong to the truss contest only. If it was taken off, that one contest still offers to set it again.
     var noQueue = !app.config.segments.some(function (x) { return store.hasQueue(x.id); });
     var day = store.hasQueue(seg.id) || (noQueue && seg === queueHome(app));
-    var parts = [["", "Summary"], ["edit", "Details and form"]].concat(day ? [["day", "Test queue"]] : [], [["numbers", "Payment numbers"], ["form", "File upload link"]]);
+    var parts = [["", "Summary"], ["edit", "Details and form"]].concat(day ? [["day", "Test queue"]] : [], [["numbers", "Payment numbers"], ["form", "Files"]]);
     if (!parts.some(function (p) { return p[0] === part; })) part = "";
     return h("div", { class: "stack" },
       h("div", null, C.ui.button("All contests", function () { app.tab("contests"); }, "quiet small")),
@@ -85,7 +111,7 @@
         : part === "day" ? C.ui.safe("test queue", function () { return C.views.organiserTruss(app); })
         : part === "numbers" ? C.ui.safe("payment numbers", function () { return numbersBox(app, seg); })
         : part === "form" ? C.ui.safe("form link", function () {
-            return C.views.formBox(app, seg.id, "For a contest that collects files. The person who registered sees a Submit your file button once the payment is confirmed.");
+            return filesBox(app, seg);
           })
         : C.ui.safe(seg.name, function () { return summary(app, seg, numbers); }));
   }
