@@ -37,7 +37,7 @@
         h("meter", { min: 0, max: Math.max(a.limit, 1), value: Math.min(a.used, a.limit), "aria-label": "Places used" })]
         : h("p", { class: "amb-count" }, h("b", null, a.used), a.used === 1 ? " registration so far" : " registrations so far"),
       a.active ? null : h("p", { class: "error" }, "Your code is switched off. Contact the organisers."),
-      h("p", { class: "hint" }, (a.discount ? "People who use it pay " + C.ui.money(a.discount) + " less, once each. " : "") + (limited ? "Each person takes one place."
+      h("p", { class: "hint" }, (a.discount && app.store.codeMode() === "now" ? "People who use it pay " + C.ui.money(a.discount) + " less, once each. " : "") + (app.store.codeMode() === "later" ? "People pay the full fee now, and their use of your code is saved. " : "") + (limited ? "Each person takes one place."
         : "Give this code to your club's members.")),
       h("label", { for: "share-link" }, "Link that fills in your code"),
       box,

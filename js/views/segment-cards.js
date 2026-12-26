@@ -100,7 +100,7 @@
       p.status === "verified" ? h("p", null, "You are confirmed for this contest.") : null,
       submission(app, r),
       isLeader ? [paid(p), p.second ? paid(p.second) : null] : null,
-      isLeader && r.refCode ? h("p", { class: "hint" }, "Code " + r.refCode + (p.discount ? ": " + C.ui.money(p.discount) + " off." : ".") + " Your one code is used.") : null);
+      isLeader && r.refCode ? h("p", { class: "hint" }, "Code " + r.refCode + (p.discount ? ": " + C.ui.money(p.discount) + " off." : p.later ? " is saved. " + app.store.laterText().replace(/^Pay the full fee now\. /, "") : ".") + " Your one code is used.") : null);
     if (isLeader && p.owed && p.status === "pending") card.append(rest(app, r));
 
     var openSlot = r.members.filter(function (m) { return m.status !== "declined"; }).length < seg.maxMembers;

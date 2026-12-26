@@ -200,7 +200,7 @@ test("an ambassador code is optional, cleaned, kept on resubmit and listed", () 
   assert.ok(s.resubmitPayment(ids[0], entry.id, sent("TRX000003")).ok);
   const rows = s.codeRows();
   assert.strictEqual(rows.length, 2);
-  assert.deepStrictEqual([rows[1][0], rows[1][8], rows[1][12], rows[1][13]],
+  assert.deepStrictEqual([rows[1][0], rows[1][8], rows[1][13], rows[1][14]],
     ["AMB07", ids[0], "Being checked", "Used the code"]);
 });
 
@@ -355,7 +355,7 @@ test("the ambassador's own registration is on the code list without using a plac
   s.addAmbassador(ids[0], 5, "DUET50");
   assert.ok(solo(s, ids[0], "TRX000001", "").ok);
   s.setPaymentStatus(s.state.regs[0].id, "verified");
-  assert.strictEqual(s.codeRows()[1][13], "Ambassador's own registration");
+  assert.strictEqual(s.codeRows()[1][14], "Ambassador's own registration");
   assert.strictEqual(s.ambassadorFor(ids[0]).used, 0);
 });
 
@@ -541,4 +541,53 @@ test("a TBA contest is never open", () => {
   const s = C.createStore(cfg);
   assert.equal(s.isOpen(cfg.segments[0].id), false);
   assert.ok(!s.setContestOpen(cfg.segments[0].id, true).ok);
+});
+
+// ---------------------------------------------------------------- the contest editor and the switch for codes (22-contest-editor.sql)
+const editable = () => { const cfg = JSON.parse(JSON.stringify(CONFIG)); return { cfg, s: C.createStore(cfg, C.sampleState(cfg)) }; };
+const typed = (seg, more) => Object.assign({ name: seg.name, date: seg.date, venue: seg.venue, about: seg.about, rules: seg.rules.join("\n"), type: seg.type, maxMembers: String(seg.maxMembers),
+  fee: String(seg.fee), seats: "", fields: seg.fields.map((f) => ({ id: f.id, label: f.label, required: !!f.required, list: !!f.options, options: (f.options || []).join("\n"), off: false })) }, more);
+test("editing a contest: mistakes are named, a TBA one opens in its own step", () => {
+  const { cfg, s } = editable(), seg = cfg.segments.find((x) => x.id === "poster");
+  seg.tba = true; seg.fee = 0;
+  assert.ok(s.saveContest("poster", typed(seg, { fee: "" }), false).ok && seg.tba);
+  assert.ok(s.saveContest("poster", typed(seg, { fee: "" }), true).errors.fee);
+  const wrong = s.saveContest("poster", typed(seg, { fee: "300", maxMembers: "1", seats: "x", fields: [{ id: "q1", label: "A", list: true, options: "one\none" }, { id: "q2", label: " " }] }), true).errors;
+  assert.deepEqual(Object.keys(wrong).sort(), ["maxMembers", "q0", "q1", "seats"]);
+  assert.ok(s.saveContest("poster", typed(seg, { fee: "300" }), true).ok);
+  assert.ok(!seg.tba && !s.isOpen("poster") && s.setContestOpen("poster", true).ok && s.isOpen("poster"));
+});
+test("editing a contest with people in it keeps what they gave", () => {
+  const { cfg, s } = editable(), seg = cfg.segments.find((x) => x.id === "team"), r = s.state.regs.find((x) => x.teamName === "Null Pointers");
+  assert.ok(s.saveContest("team", typed(seg, { type: "solo" }), false).errors.type);
+  assert.ok(s.saveContest("team", typed(seg, { maxMembers: "2" }), false).errors.maxMembers);
+  const d = typed(seg, { fee: "700" });
+  d.fields[0].off = true;
+  d.fields.push({ id: "q1", label: "Topic", required: true, list: false, options: "" });
+  assert.ok(s.saveContest("team", d, false).ok);
+  assert.equal(r.payment.amount, 500);
+  const now = new Date("2027-01-20T00:00:00+06:00");
+  assert.ok(s.updateAnswers(r.leaderId, r.id, { idea: "changed" }, now).errors.info_q1);
+  assert.ok(s.updateAnswers(r.leaderId, r.id, { q1: "Water" }, now).ok);
+  assert.deepEqual(r.info, { idea: "Sample answer", q1: "Water" });
+});
+test("codes: money back later is the full fee, no time limit, and nobody is refused for places", () => {
+  const { cfg, s } = editable(), me = s.state.users[5].id, seg = cfg.segments.find((x) => x.id === "quiz");
+  const pay = (trx) => ({ paidTo: s.numbers("quiz")[0].method + "|" + s.numbers("quiz")[0].number, sender: "01712345678", trxId: trx }), entry = { info: {}, memberIds: [], refCode: "DEMO50" };
+  assert.ok(s.setCodeMode("now", 0).errors.amount && s.setCodeMode("later", null, "short").errors.text);
+  assert.ok(s.setCodeMode("now", 40).ok);
+  assert.equal(s.holdRegistration(me, "quiz", entry).hold.discount, 40);
+  assert.ok(s.setCodeMode("later", null, "We will announce any money back.").ok);
+  assert.equal(s.checkCode(me, "quiz", "DEMO50").discount, 40);          // in the middle of paying: keeps it
+  s.cancelHold(me, "quiz");
+  s.updateAmbassador("DEMO50", 0, true, "");
+  const c = s.checkCode(me, "quiz", "DEMO50"), hold = s.holdRegistration(me, "quiz", entry).hold;
+  assert.deepEqual([c.discount, c.left, c.later, hold.free, hold.discount], [0, null, "We will announce any money back.", true, 0]);
+  s.setCodeMode("now", 40);
+  const reg = s.registerHeld(me, "quiz", entry, pay("LATER00001")).reg;    // told "later": stays so
+  assert.deepEqual([reg.payment.amount, reg.payment.later, reg.payment.owed, reg.refCode], [seg.fee, true, 0, "DEMO50"]);
+  const row = s.codeRows("DEMO50").find((x) => x[8] === me);
+  assert.equal(row[12], "To decide");
+  seg.seats = 5; s.setCodeMode("later", null, "We will announce any money back.");
+  assert.equal(s.holdRegistration(s.state.users[0].id, "quiz", { info: {}, memberIds: [], refCode: "" }).hold.free, false);   // a seat limit keeps the clock
 });

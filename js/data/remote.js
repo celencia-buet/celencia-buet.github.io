@@ -13,6 +13,8 @@
     config.eventName = s.event_name;
     config.idPrefix = s.id_prefix;
     config.payNumbers = [];           // demo only: the real ones come when someone pays
+    config.codeMode = s.code_mode || "now";   // 22-contest-editor.sql
+    config.laterText = s.later_text || "";
     config.registrationWindow = "";   // demo only: the real dates are below
     config.editAnswersUntil = dhakaDate(s.answers_editable_until);
     config.opens = s.registration_opens && new Date(s.registration_opens);
@@ -52,7 +54,7 @@
                submit: e.submit_url ? { url: e.submit_url, closes: e.submit_until } : null,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount, to: p.to || "",
-                 discount: p.discount || 0, owed: p.owed || 0, second: second(p.second), numbers: p.numbers || [] } };
+                 discount: p.discount || 0, later: !!p.later, owed: p.owed || 0, second: second(p.second), numbers: p.numbers || [] } };
     });
     state.users = Object.keys(users).map(function (k) { return users[k]; });
     state.myAmbassador = d.ambassador || null;
@@ -67,7 +69,7 @@
                hasToken: !!e.has_token,
                members: e.members.map(function (m) { return { userId: m.id, status: m.status }; }),
                payment: { status: e.pay_status, method: e.pay_method, sender: e.pay_sender, trxId: e.pay_trx, amount: e.pay_amount,
-                          to: e.pay_to || "", discount: e.discount || 0, owed: e.owed || 0, second: second(e.pay2) } };
+                          to: e.pay_to || "", discount: e.discount || 0, later: !!e.later, owed: e.owed || 0, second: second(e.pay2) } };
     });
   }
 
@@ -210,7 +212,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (21-cancel-payment.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (22-contest-editor.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
@@ -231,7 +233,7 @@
     };
     store.holdRegistration = function (me, seg, d) {
       return call("hold_registration", Object.assign(entryArgs(seg, d), { ref_code: d.refCode || "" })).then(function (x) {
-        return C.result.ok({ hold: { until: Date.now() + x.seconds * 1000, fee: x.fee, discount: x.discount, code: x.code, numbers: x.numbers } });
+        return C.result.ok({ hold: { until: Date.now() + x.seconds * 1000, fee: x.fee, discount: x.discount, code: x.code, numbers: x.numbers, free: !!x.free, later: x.later || "" } });
       }, missing);
     };
     store.registerHeld = function (me, seg, d, payment) {
@@ -271,6 +273,14 @@
     store.setNumber = function (seg, method, number, shown) { return change("admin_set_number", { contest: seg, method: method || null, number: number, is_shown: shown !== false }); };
     store.removeNumber = function (seg, method, number) { return change("admin_remove_number", { contest: seg, method: method, number: number }); };
     store.setDiscount = function (amount) { return change("admin_set_discount", { amount: String(amount).trim() === "" ? null : Number(amount) }); };
+    store.setCodeMode = function (mode, amount, words) {
+      return change("admin_set_code_mode", { mode: mode, amount: mode === "now" && String(amount).trim() !== "" ? Math.round(Number(amount)) : null, words: words || "" });
+    };
+    // The same checks as the demo first, so every mistake shows at once. The database checks again.
+    store.saveContest = function (id, d, ready) {
+      var checked = store.checkContest(id, d, ready);
+      return checked.ok ? change("admin_save_contest", { contest: id, details: checked.details, ready: !!ready }) : checked;
+    };
     store.setContestOpen = function (id, open) {
       return change("admin_set_contest_open", { contest: id, is_open: open }, function () {
         config.segments.forEach(function (s) { if (s.id === id) s.open = open; });

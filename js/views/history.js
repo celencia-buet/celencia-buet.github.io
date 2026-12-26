@@ -17,7 +17,8 @@
     event_name: "Event name", token_per: "Places counted per", stations: "Stations", station_plan: "Station split", kit_qr: "QR on passes",
     sizes_locked: "Shirt sizes locked", stations_closed_at: "Stations closed", grams: "Weight (g)", weight: "Weight (g)", load_kg: "Load (kg)", deform_mm: "Deformation (mm)",
     station: "Station", contest: "Contest", paused_at: "Results paused", closed: "Closed stations", role: "Role",
-    club: "Club", before: "Ambassador before", before_text: "Where", reach: "Students they can reach", why: "Why", page: "Page text" };
+    club: "Club", before: "Ambassador before", before_text: "Where", reach: "Students they can reach", why: "Why", page: "Page text",
+    code_mode: "Codes give", later_text: "Words about money back", type: "Solo or team", tba: "TBA" };
   // Columns that say nothing to a person.
   var SKIP = { number: 1, id: 1, only_row: 1, created_at: 1, added_at: 1, saved_at: 1, made_at: 1, has_token: 1, place: 1 };
 
@@ -34,6 +35,7 @@
 
   function show(key, v) {
     if (v === null || v === undefined || v === "") return "empty";
+    if (key === "code_mode") return v === "later" ? "money back later" : "money off now";
     if (v === true) return "yes";
     if (v === false) return "no";
     if (/phone|sender|pay_to/.test(key) && /^\+880/.test(v)) return C.text.localPhone(v);
@@ -121,7 +123,7 @@
       contests: function (r) {
         var c = r.new || r.old;
         if (!r.old || !r.new) return put({ what: r.new ? "Added a contest" : "Deleted a contest", tone: r.new ? "" : "no", about: c.name });
-        if (r.old.open !== r.new.open) put({ what: c.open ? "Reopened a contest" : "Closed a contest", about: c.name });
+        if (r.old.open !== r.new.open) put({ what: c.open ? "Opened a contest" : "Closed a contest", about: c.name });
         var d = diff(r.old, r.new).filter(function (x) { return x[0] !== "Open"; });
         if (d.length) put({ what: "Contest changed", about: c.name, diff: d });
       },

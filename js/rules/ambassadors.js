@@ -23,7 +23,7 @@
     api.placesLeft = function (code, me, now, skipId) {
       var a = find(code);
       return !a || noLimit(a) ? null : Math.max(0, a.limit - api.tokensUsed(code, skipId) -
-        api.activeHolds(function (x) { return x.code === code && x.userId !== me; }, now).length);
+        api.activeHolds(function (x) { return x.code === code && !x.later && x.userId !== me; }, now).length);
     };
 
     // Why this person cannot use this code, or null. One code for each person, in every contest together.
@@ -33,8 +33,10 @@
       if (!a.active) return "This code is switched off. Clear the box to register.";
       if (a.userId === me) return "You cannot use your own code.";
       var used = state.regs.find(function (r) { return r.leaderId === me && r.hasToken && r.id !== skipId; });
-      if (used) return "You have already used a code for " + api.segment(used.segmentId).name + ". Each person gets one discount. Clear the box to register.";
-      var held = api.activeHolds(function (x) { return x.userId === me && x.code && x.segId !== segId; }, now)[0];
+      if (used) return "You have already used a code for " + api.segment(used.segmentId).name + ". Each person can use one code. Clear the box to register.";
+      if (api.codeMode() === "later" || api.activeHolds(function (x) { return x.later && x.userId === me && x.segId === segId && x.code === code; }, now).length)
+        return null;   // told "money back later": nothing to run out, every use is written down
+      var held = api.activeHolds(function (x) { return x.userId === me && x.code && !x.later && x.segId !== segId; }, now)[0];
       if (held) return "You are using a code for " + api.segment(held.segId).name + " right now. Each person gets one discount.";
       if (api.placesLeft(code, me, now, skipId) === 0) return "All places on this code are taken. Try another code, or clear the box to pay the full fee.";
       return null;

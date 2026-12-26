@@ -103,11 +103,11 @@
     // The same lines as rows for a spreadsheet, headings first.
     api.codeRows = function (only) {
       return [["Code", "Type", "Club", "Holder ID", "Holder name", "Holder phone", "Contest", "Team", "ID", "Name",
-        "Paid", "Discount", "Payment status", "What"]].concat(api.codeLines(only).map(function (x) {
+        "Paid", "Discount", "Money back", "Payment status", "What"]].concat(api.codeLines(only).map(function (x) {
           var a = x.holder, r = x.reg;
           return [x.code, a.kind === "club" ? "Club" : a.kind ? "Ambassador" : "", a.club || "", a.id || "", a.name || "",
             a.phone ? C.text.localPhone(a.phone) : "", api.segment(r.segmentId).name, r.teamName, x.user.id, x.user.name,
-            sent(r), r.payment.discount || 0, x.payment, x.kind];
+            sent(r), r.payment.discount || 0, r.payment.later ? "To decide" : "No", x.payment, x.kind];
         }));
     };
 

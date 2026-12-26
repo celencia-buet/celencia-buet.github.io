@@ -9,6 +9,7 @@
     api.checkInfo = function (seg, input, allowBlank) {
       var errors = {}, value = {};
       (seg.fields || []).forEach(function (f) {
+        if (f.off) { if (input && input[f.id]) value[f.id] = input[f.id]; return; }   // not asked any more, an old answer stays
         var v = C.text.collapse(input && input[f.id]);
         if (f.options && v && f.options.indexOf(v) < 0) errors["info_" + f.id] = "Choose one of the options.";
         else if (f.required && !v && !allowBlank) errors["info_" + f.id] = "This is needed for this contest.";
@@ -34,7 +35,7 @@
       var r = api.reg(regId);
       if (!r || r.leaderId !== userId) return C.result.message("Only the person who registered can change this.");
       if (!api.canEditAnswers(now)) return C.result.message("The time to change this is over. Contact the organisers.");
-      var check = api.checkInfo(api.segment(r.segmentId), input);
+      var check = api.checkInfo(api.segment(r.segmentId), Object.assign({}, r.info, input));
       if (Object.keys(check.errors).length) return C.result.fields(check.errors);
       r.info = check.value;
       ctx.changed();

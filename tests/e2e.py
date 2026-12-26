@@ -366,7 +366,7 @@ with sync_playwright() as p:
     page.click("#tab-organiser")
     tab("Contests")
     page.click(".crow[data-card=quiz]")
-    quiz.locator("text=Reopen").click()
+    quiz.locator("button:text-matches('^(Reopen|Open registration)$')").click()
     check("and reopened", quiz.locator(".status", has_text="Open").count() == 1 and quiz.locator(".status", has_text="Closed").count() == 0)
     page.click("button:text-is('All contests')")
     page.click(".crow[data-card=team]")
@@ -399,8 +399,8 @@ with sync_playwright() as p:
 
     # The discount: one amount for every code, or a code's own
     page.fill("[name=amount]", "80")
-    page.click("text=Save discount")
-    page.wait_for_function("() => document.querySelector('#toast').textContent === 'Discount saved'")
+    page.click(".codemode button[type=submit]")
+    page.wait_for_function("() => document.querySelector('#toast').textContent === 'Codes take money off now'")
     check("the usual discount shows on every code", "৳80 off" in page.locator("[data-code=DEMO50]").inner_text())
     page.locator("[data-code=DEMO50] >> text=Edit").click()
     page.fill("[aria-label='Taka off for DEMO50']", "120")

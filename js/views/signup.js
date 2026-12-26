@@ -102,7 +102,7 @@
           error.textContent = res.ok ? "" : Object.values(res.errors)[0];
           said.hidden = !res.ok;
           pays(res.ok ? res.discount : 0);
-          if (res.ok) said.replaceChildren(h("b", null, "Code accepted."), (res.discount ? " " + C.ui.money(res.discount) + " off." : "") +
+          if (res.ok) said.replaceChildren(h("b", null, "Code accepted."), (res.later ? " " + res.later : res.discount ? " " + C.ui.money(res.discount) + " off." : "") +
             (res.left === null || res.left === undefined ? "" : " " + res.left + (res.left === 1 ? " place" : " places") + " left."));
         });
       }
@@ -138,7 +138,7 @@
         });
       }, function () { go("pay"); }));
       code.check(false);
-      return h("div", null, form, h("p", { class: "hint" }, "We check your details first. Then your place is held for " + C.HOLD_MINUTES + " minutes while you pay."));
+      return h("div", null, form, h("p", { class: "hint" }, "We check your details first. " + (app.store.codeMode() === "later" && !seg.seats ? "Then you pay, with no time limit." : "Then your place is held for " + C.HOLD_MINUTES + " minutes while you pay.")));
     }
 
     // Sends everything. Used in time and late: the store knows which it was.
@@ -173,14 +173,15 @@
 
     function pay() {
       var form = remember(app.form([
-        h("p", { class: "fine", role: "status" }, "Your details are fine."), timer(),
+        h("p", { class: "fine", role: "status" }, "Your details are fine."), draft.hold.free ? null : timer(),
+        draft.hold.later ? h("p", { class: "code-ok" }, h("b", null, "Code " + draft.hold.code + " is saved with your registration."), " " + draft.hold.later) : null,
         C.views.paymentFields(app, { amount: due(), rows: rows(), numbers: draft.hold.numbers, kept: true })
       ], "Register", send, "Registered. The organisers will check your payment."));
       // Register, Back to details and Cancel in one line. Cancel asks once, below them, and nothing typed is lost.
       var back = C.ui.button("Back to details", function () { go("details"); }, "quiet"), cancel = C.ui.button("Cancel", function () { ask(true); }, "no cancel");
       var register = form.querySelector("button[type=submit]"), line = h("div", { class: "payend" }), sure = h("div", { class: "cancelbox", role: "alertdialog", "aria-label": "Cancel this registration?", hidden: true },
         h("h3", null, "Cancel this registration?"),
-        h("p", null, (draft.hold.discount ? "Your place and your discount" : "Your place") + " will go to someone else. ", h("b", null, "Already sent the money? Do not cancel."), " Fill in the transaction ID and press Register."),
+        h("p", null, (draft.hold.free ? "You can register again any time. " : (draft.hold.discount ? "Your place and your discount" : "Your place") + " will go to someone else. "), h("b", null, "Already sent the money? Do not cancel."), " Fill in the transaction ID and press Register."),
         h("div", { class: "row" }, C.ui.button("Yes, cancel", giveUp, "no"), C.ui.button("Keep my place", function () { ask(false); }, "quiet")));
       register.replaceWith(line);
       line.append(register, back, cancel);
@@ -197,7 +198,7 @@
         if (!res.ok) return C.ui.toast(Object.values(res.errors)[0]);
         draft.hold = null;
         ["paidTo", "sender", "trxId"].forEach(function (k) { delete draft.values[k]; });
-        C.ui.toast("Cancelled. Your place is free for others.");
+        C.ui.toast("Cancelled.");
         go("details");
       });
     }

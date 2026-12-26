@@ -1,0 +1,42 @@
+/* Admin: the contest editor, and the switch for codes. */
+.ce { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 24px; align-items: start; }
+.ce-tabs { display: none; }
+.ce-look { position: sticky; top: 16px; display: grid; gap: 12px; }
+.ce-look .sheet { background: #fff; padding: 20px; }
+.ce-look ul { margin: 6px 0 0; padding-left: 20px; }
+.ce-look .facts { overflow-wrap: anywhere; }
+.ce-label { font-weight: 500; margin: 14px 0 6px; }
+.ce-look > .ce-label { margin: 0; color: var(--muted); }
+.ce-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.ce-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 14px; align-items: end; }
+.ce-three > div { align-self: start; }
+.ce-lock { margin: 0; background: #ebe8f8; border-radius: 8px; padding: 9px 12px; }
+.ce-q { background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 12px; }
+.ce-q.off { background: transparent; border-style: dashed; }
+.ce-qh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.ce-qh button { min-height: 40px; min-width: 40px; }
+.ce-must { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 8px 0 0; }
+.ce-must input { width: 20px; height: 20px; padding: 0; accent-color: var(--cobalt); }
+.ce-add { margin-top: 14px; }
+.ce-bar { grid-column: 1 / -1; position: sticky; bottom: 0; z-index: 3; background: #fff; border-top: 1.5px solid var(--line); padding: 12px 0; }
+.ce-sure { background: #fdebc0; color: #5c3d00; border-radius: 10px; padding: 14px 16px; }
+.ce-sure ul { margin: 6px 0 12px; padding-left: 20px; }
+.ce-sure button.quiet { background: #fff; }
+.cms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.cm { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 14px 16px; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; }
+.cm.on { border-color: var(--cobalt); box-shadow: 0 0 0 1.5px var(--cobalt); }
+.cm input { width: 20px; height: 20px; margin: 2px 0 0; padding: 0; flex: none; accent-color: var(--cobalt); }
+.cm b { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.cm small { display: block; font-weight: 400; font-size: 14px; line-height: 1.45; color: var(--muted); margin-top: 2px; }
+.cm em { font: 700 13px/1 var(--body); color: #07503d; background: #cfeee2; border-radius: 12px; padding: 4px 9px; }
+@media (max-width: 860px) {
+  .ce { grid-template-columns: minmax(0, 1fr); }
+  .ce-tabs { display: block; }
+  .ce-look { display: none; position: static; }
+  .ce.looking .ce-look { display: grid; }
+  .ce.looking > .stack { display: none; }
+  .ce-bar { bottom: var(--tabs-h, 0px); }
+}
+@media (max-width: 520px) { .ce-two, .cms { grid-template-columns: minmax(0, 1fr); } }
+/* Where the bottom menu shows, the save buttons sit above it. */
+@media (max-width: 760px) { .ce-bar { --tabs-h: calc(57px + env(safe-area-inset-bottom, 0px)); } }

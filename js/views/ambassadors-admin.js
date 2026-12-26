@@ -46,7 +46,7 @@
           h("div", null, app.store.segment(x.reg.segmentId).name + (x.reg.teamName ? ", " + x.reg.teamName : "")),
           h("div", null, C.ui.money(app.store.sent(x.reg))),
           h("div", null, C.ui.badge(x.reg.payment.status)),
-          h("div", { class: "hint" }, x.kind + (x.reg.payment.discount ? ", " + C.ui.money(x.reg.payment.discount) + " off" : "")));
+          h("div", { class: "hint" }, x.kind + (x.reg.payment.discount ? ", " + C.ui.money(x.reg.payment.discount) + " off" : x.reg.payment.later ? ", money back to decide" : "")));
       }) : h("p", { class: "hint" }, "Nobody has used this code yet."),
       all.length > C.ui.PAGE ? h("p", { class: "hint" }, "Showing " + C.ui.PAGE + " of " + all.length + ". Download for the full list.") : null,
       all.length ? C.ui.button("Download this list", function () { download(app, a.code); }, "quiet small") : null);
@@ -60,23 +60,13 @@
     var uses = box("Places", a.limit, a.kind === "club" ? "No limit" : ""), off = box("Taka off", a.discount, "Usual, " + usual);
     var read = function (x) { return x.querySelector("input").value; };
     return h("div", { class: "code-edit" },
-      h("div", { class: "row" }, uses, off,
+      h("div", { class: "row" }, uses, store.codeMode() === "later" ? null : off,
         C.ui.button("Save", function () { app.run(store.updateAmbassador(a.code, read(uses), a.active, read(off)), "Code changed"); }, "small"),
         C.ui.button(a.active ? "Switch off" : "Switch on", function () {
           app.run(store.updateAmbassador(a.code, a.limit === null ? "" : a.limit, !a.active, a.discount), a.active ? "Code switched off" : "Code switched on");
         }, "quiet small"),
         C.ui.confirmButton("Remove", function () { app.run(store.removeAmbassador(a.code), "Code removed"); })),
-      h("p", { class: "hint" }, "Leave Taka off empty for the usual discount. A change counts for people who start to pay from now on."));
-  }
-
-  function discountBox(app) {
-    var h = C.ui.h, usual = app.store.usualDiscount();
-    if (app.store.state.noNumbers) return null;
-    return h("section", { class: "sheet formbox" }, h("h2", null, "Discount"),
-      h("p", { class: "hint" }, "What a code takes off the fee, in taka. It counts for every code that has no amount of its own. Each person can use one code, for one contest. " +
-        (usual ? "" : "It is 0 now, so codes only count people.")),
-      app.form(C.ui.field("amount", "Taka off with a code", { type: "number", min: 0, value: usual }), "Save discount",
-        function (d) { return app.store.setDiscount(d.amount); }, "Discount saved"));
+      store.codeMode() === "later" ? null : h("p", { class: "hint" }, "Leave Taka off empty for the usual discount. A change counts for people who start to pay from now on."));
   }
 
   function row(app, a, at) {
@@ -93,7 +83,7 @@
         h("div", { class: "code-used" },
           h("b", null, limited ? C.views.counter(a.used, a.limit) + " used" : a.used + " used, no limit"),
           limited ? h("meter", { min: 0, max: Math.max(a.limit, 1), value: Math.min(a.used, a.limit), "aria-label": "Places used" }) : null,
-          h("div", { class: "hint" }, C.ui.money(a.discount === null || a.discount === undefined ? app.store.usualDiscount() : a.discount) + " off, " + a.confirmed + " with confirmed payment")),
+          h("div", { class: "hint" }, (app.store.codeMode() === "later" ? "Full fee, " : C.ui.money(a.discount === null || a.discount === undefined ? app.store.usualDiscount() : a.discount) + " off, ") + a.confirmed + " with confirmed payment")),
         h("div", { class: "row" },
           C.ui.button(at.open === a.code ? "Hide list" : "Show list", function () { toggle("open"); }, "quiet small"),
           C.ui.button("Edit", function () { toggle("editing"); }, "quiet small"))),
@@ -119,12 +109,13 @@
     if (!list) return h("section", { class: "sheet" }, h("h2", null, "Ambassadors and clubs"),
       h("p", { class: "hint" }, "To use this, run database/8-ambassadors.sql and then database/9-clubs.sql in Supabase."));
     var shown = list.filter(function (a) { return at.kind === "all" || a.kind === at.kind; });
-    return h("div", { class: "stack" }, discountBox(app), h("section", { class: "sheet" },
+    return h("div", { class: "stack" }, C.views.codeModeBox(app), h("section", { class: "sheet" },
       h("div", { class: "sheet-head" }, h("h2", null, "Ambassadors and clubs"),
         h("div", { class: "row" },
           C.ui.button(at.adding ? "Cancel" : "Add a code", function () { at.adding = !at.adding; app.render(); }, "small"),
           C.ui.button("Download list (all codes)", function () { download(app, ""); }, "quiet small"))),
-      h("p", { class: "hint" }, "The discount comes off when someone registers. A place is taken then, and given back if the payment is rejected."),
+      h("p", { class: "hint" }, app.store.codeMode() === "later" ? "Every use is saved and nobody is refused when the places run out, so you can cut the list later. Places show what you planned."
+        : "The discount comes off when someone registers. A place is taken then, and given back if the payment is rejected."),
       at.adding ? addForm(app, at) : null,
       C.ui.chips([["all", "All"], ["amb", "Ambassadors"], ["club", "Clubs"]], at.kind,
         function (v) { at.kind = v; app.render(); }),

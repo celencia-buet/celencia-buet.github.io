@@ -1,6 +1,6 @@
 // Registering in two steps: the details are checked and a seat and a place on the code are held for 10 minutes, then the
 // person pays. Also the payment numbers of each contest, the discount, and paying late or the rest.
-// The live site does all of this in the database (database/20-payments.sql and 21-cancel-payment.sql); this is the demo's copy.
+// The live site does all of this in the database (database/20-payments.sql to 22-contest-editor.sql); this is the demo's copy.
 // C.readPayment, C.HOLD_MINUTES are used by both.
 (function (C) {
   "use strict";
@@ -57,7 +57,7 @@
     // At least 10 taka is always left to pay, because every registration needs a transaction ID.
     api.discountFor = function (code, fee) {
       var a = state.ambassadors.find(function (x) { return x.code === code; });
-      if (!a) return 0;
+      if (!a || api.codeMode() === "later") return 0;
       return Math.max(0, Math.min(a.discount === null || a.discount === undefined ? api.usualDiscount() : a.discount, fee - 10));
     };
 
@@ -68,7 +68,10 @@
       var v = C.text.refCode(typed), fee = api.segment(segId).fee;
       if (!v) return C.result.fields({ refCode: "Type a code first." });
       var problem = api.codeProblem(v, me, null, segId, now);
-      return problem ? C.result.fields({ refCode: problem }) : C.result.ok({ fee: fee, discount: api.discountFor(v, fee), left: api.placesLeft(v, me, now) });
+      // Someone in the middle of paying keeps what they were told, even if the admin has changed the codes since.
+      var mine = api.activeHolds(function (x) { return x.userId === me && x.segId === segId && x.code === v; }, now)[0];
+      if (!problem && mine) return C.result.ok({ fee: mine.fee, discount: mine.discount, left: null, later: mine.later ? api.laterText() : "" });
+      return problem ? C.result.fields({ refCode: problem }) : C.result.ok({ fee: fee, discount: api.discountFor(v, fee), left: api.codeMode() === "later" ? null : api.placesLeft(v, me, now), later: api.codeMode() === "later" ? api.laterText() : "" });
     };
 
     // Step 1. Coming back with the same code keeps the time that is left.
@@ -77,13 +80,14 @@
       if (!checked.ok) return checked;
       var seg = api.segment(segId), code = C.text.refCode(entry.refCode), numbers = api.shownNumbers(segId);
       if (!numbers.length) return C.result.message("Payment for this contest is not ready yet. Please try again later.");
+      var later = api.codeMode() === "later", free = later && !seg.seats;   // free: nothing can run out, so no timer
       var x = state.holds.find(function (y) { return y.userId === me && y.segId === segId; });
       if (!x || x.code !== code || x.until <= time(now)) {
         state.holds = state.holds.filter(function (y) { return y !== x; });
-        x = { userId: me, segId: segId, code: code, fee: seg.fee, discount: api.discountFor(code, seg.fee), until: time(now) + C.HOLD_MINUTES * 60000 };
+        x = { userId: me, segId: segId, code: code, fee: seg.fee, discount: api.discountFor(code, seg.fee), until: time(now) + (free ? 1440 : C.HOLD_MINUTES) * 60000, free: free, later: later };
         state.holds.push(x);
       }
-      return done({ hold: { until: x.until, fee: x.fee, discount: x.discount, code: x.code, numbers: numbers } });
+      return done({ hold: { until: x.until, fee: x.fee, discount: x.discount, code: x.code, numbers: numbers, free: x.free, later: x.code && x.later ? api.laterText() : "" } });
     };
 
     api.cancelHold = function (me, segId) {
@@ -103,7 +107,7 @@
       var res = team ? api.registerTeam(me, segId, { teamName: entry.teamName, memberIds: entry.memberIds, info: entry.info, payment: pay }, now)
         : api.registerSolo(me, segId, pay, entry.info, now);
       if (!res.ok) return res;
-      Object.assign(res.reg.payment, { amount: x.fee - x.discount, discount: lost ? 0 : x.discount, owed: lost ? x.discount : 0 });
+      Object.assign(res.reg.payment, { later: !!(x.later && x.code), amount: x.fee - x.discount, discount: lost ? 0 : x.discount, owed: lost ? x.discount : 0 });
       state.holds = state.holds.filter(function (y) { return y !== x; });
       return done({ reg: res.reg, owed: res.reg.payment.owed });
     };
