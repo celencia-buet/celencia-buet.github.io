@@ -18,7 +18,7 @@
     sizes_locked: "Shirt sizes locked", stations_closed_at: "Stations closed", grams: "Weight (g)", weight: "Weight (g)", load_kg: "Load (kg)", deform_mm: "Deformation (mm)",
     station: "Station", contest: "Contest", paused_at: "Results paused", closed: "Closed stations", role: "Role",
     club: "Club", before: "Ambassador before", before_text: "Where", reach: "Students they can reach", why: "Why", page: "Page text",
-    code_mode: "Codes give", later_text: "Words about money back", type: "Solo or team", tba: "TBA" };
+    code_mode: "Codes give", later_text: "Words about money back", type: "Solo or team", tba: "TBA", closes: "Deadline", final_day: "Hard deadline" };
   // Columns that say nothing to a person.
   var SKIP = { number: 1, id: 1, only_row: 1, created_at: 1, added_at: 1, saved_at: 1, made_at: 1, has_token: 1, place: 1 };
 
@@ -37,6 +37,7 @@
     if (v === null || v === undefined || v === "") return "empty";
     if (key === "code_mode") return v === "later" ? "money back later" : "money off now";
     if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)) return "a file";
+    if (typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v)) return C.text.date(v);
     if (v === true) return "yes";
     if (v === false) return "no";
     if (/phone|sender|pay_to/.test(key) && /^\+880/.test(v)) return C.text.localPhone(v);

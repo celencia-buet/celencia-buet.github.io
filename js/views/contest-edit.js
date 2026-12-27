@@ -7,7 +7,7 @@
   function entries(n) { return n + (n === 1 ? " entry" : " entries"); }
 
   function read(seg) {
-    return { name: seg.name, date: seg.date || "", venue: seg.venue || "", about: seg.about || "", rules: (seg.rules || []).join("\n"),
+    return { name: seg.name, date: seg.date || "", venue: seg.venue || "", about: seg.about || "", closes: seg.closes || "", rules: (seg.rules || []).join("\n"),
       type: seg.type, maxMembers: seg.type === "team" ? String(seg.maxMembers) : "3", fee: seg.fee ? String(seg.fee) : "", seats: seg.seats ? String(seg.seats) : "",
       fields: (seg.fields || []).map(function (f) {
         return { id: f.id, label: f.label, required: !!f.required, list: !!f.options, file: !!f.file, options: (f.options || []).join("\n"), off: !!f.off, placeholder: f.placeholder || "" };
@@ -48,7 +48,8 @@
         h("div", { class: "ce-three" },
           d.type === "team" ? input(d, "maxMembers", "Most people in a team", { inputmode: "numeric" }) : null,
           input(d, "fee", d.type === "team" ? "Fee for a team, ৳" : "Fee, ৳", { inputmode: "numeric", placeholder: "Not decided" }),
-          input(d, "seats", d.type === "team" ? "Team limit" : "Seat limit", { inputmode: "numeric", placeholder: "No limit" })));
+          input(d, "seats", d.type === "team" ? "Team limit" : "Seat limit", { inputmode: "numeric", placeholder: "No limit" })),
+        input(d, "closes", "Deadline of this contest", { type: "date", max: store.finalDay() }, "The last day, up to 11:59 PM, to sign up, invite, join, leave and change answers. After it, people have to ask you, up to the hard deadline" + (store.finalDay() ? ", " + C.text.date(store.finalDay()) : "") + "."));
     }
 
     function question(f, i) {
@@ -92,7 +93,7 @@
       var asked = d.fields.filter(function (f) { return !f.off && f.label.trim(); }).map(function (f) {
         return { id: f.id, label: f.label, required: f.required, placeholder: f.placeholder, file: f.file, options: f.list ? f.options.split("\n").filter(function (x) { return x.trim(); }) : null };
       });
-      var facts = [["When", d.date], ["Where", d.venue], ["Entry", meta], ["Seats", d.seats ? d.seats + " in all" : ""]].filter(function (x) { return x[1]; });
+      var facts = [["When", d.date], ["Where", d.venue], ["Entry", meta], ["Deadline", d.closes ? "End of " + C.text.date(d.closes) : ""], ["Seats", d.seats ? d.seats + " in all" : ""]].filter(function (x) { return x[1]; });
       look.replaceChildren(h("p", { class: "ce-label" }, seg.tba ? "Preview, once it is no longer TBA" : "Preview, what people will see"),
         h("section", { class: "sheet" }, h("h2", null, d.name || "No name"), d.about ? h("p", null, d.about) : null,
           h("dl", { class: "facts" }, facts.map(function (x) { return [h("dt", null, x[0]), h("dd", null, x[1])]; })),
@@ -113,6 +114,7 @@
         else if (f.off && !was[f.id].off) out.push("“" + f.label + "” will not be asked any more. Answers already given are kept.");
         else if (f.label !== was[f.id].label) out.push("The words of a question change to “" + f.label + "”. Old answers stay under it.");
       });
+      if (d.closes !== before.closes && d.closes) out.push("The deadline moves to " + C.text.date(d.closes) + ". " + (d.closes < before.closes ? "People have less time than they were told, so post a notice." : "Teams, answers and files not confirmed yet can change until then."));
       if (d.date !== before.date || d.venue !== before.venue) out.push("The time or place changes. Nobody is messaged, so post a notice too.");
       return out;
     }

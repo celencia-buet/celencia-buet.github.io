@@ -26,15 +26,11 @@
       if (s.closes && (now || new Date()) > new Date(s.closes)) return null;
       return { url: s.url.replace(/CELID/g, encodeURIComponent(userId)), closes: s.closes || null };
     };
-    // Participants may change answers up to the end of config.editAnswersUntil (Dhaka time).
-    api.canEditAnswers = function (now) {
-      var last = ctx.config.editAnswersUntil;
-      return !!last && (now || new Date()) <= new Date(last + "T23:59:59+06:00");
-    };
-    api.updateAnswers = function (userId, regId, input, now) {
+    // Participants may change answers up to the contest's deadline.
+    api.updateAnswers = function (userId, regId, input) {
       var r = api.reg(regId);
       if (!r || r.leaderId !== userId) return C.result.message("Only the person who registered can change this.");
-      if (!api.canEditAnswers(now)) return C.result.message("The time to change this is over. Contact the organisers.");
+      if (api.deadlineOver(r.segmentId)) return C.result.message(api.lockedMessage(r.segmentId));
       var check = api.checkInfo(api.segment(r.segmentId), api.withFiles(userId, api.segment(r.segmentId), Object.assign({}, r.info, input)));
       if (Object.keys(check.errors).length) return C.result.fields(check.errors);
       r.info = check.value;

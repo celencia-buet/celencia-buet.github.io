@@ -4,9 +4,6 @@
 (function (C) {
   "use strict";
 
-  function dhakaDate(ts) {
-    return ts ? new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }) : null;
-  }
   // Puts the database's contests and settings in the shape of config.js.
   C.applyServerConfig = function (config, info) {
     var s = info.settings;
@@ -16,10 +13,9 @@
     config.codeMode = s.code_mode || "now";   // 22-contest-editor.sql
     config.laterText = s.later_text || "";
     config.registrationWindow = "";   // demo only: the real dates are below
-    config.editAnswersUntil = dhakaDate(s.answers_editable_until);
+    config.finalDay = "";             // demo only: participants are not told it (24-deadlines.sql)
+    config.finalOver = !!s.final_over;
     config.opens = s.registration_opens && new Date(s.registration_opens);
-    config.closes = s.registration_closes && new Date(s.registration_closes);
-    config.closesOn = dhakaDate(s.registration_closes);
     config.universities = info.universities;
     config.notices = (info.notices || []).map(function (n) {
       return { id: n.id, heading: n.heading || n.text || "", body: n.body || "", important: !!n.important, madeAt: n.made_at };
@@ -28,7 +24,7 @@
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
                open: c.open, seats: c.seat_limit, seatsTaken: c.seats_taken == null ? null : c.seats_taken, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields,
-               tba: !!c.tba, tool: c.tool || null };
+               closes: c.closes || "", tba: !!c.tba, tool: c.tool || null };
     });
   };
 
@@ -59,6 +55,8 @@
                payment: { status: p.status, method: p.method, sender: p.sender, trxId: p.trx_id, amount: p.amount, to: p.to || "",
                  discount: p.discount || 0, later: !!p.later, owed: p.owed || 0, second: second(p.second), numbers: p.numbers || [] }, filesOpen: !!p.files_open };
     });
+    // Only someone who has to send a payment again is told the hard deadline.
+    state.finalDay = d.entries.map(function (e) { return e.payment.final_day; }).filter(Boolean)[0] || "";
     state.users = Object.keys(users).map(function (k) { return users[k]; });
     state.myAmbassador = d.ambassador || null;
     clearFiles(state);
@@ -168,7 +166,9 @@
         var forms = call("admin_forms").catch(function () { return null; });
         var numbers = call("admin_numbers").catch(function () { return null; });   // missing before 20-payments.sql
         var files = call("admin_files").catch(function () { return null; });   // missing before 23-files.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms, numbers, files]).then(function (r) {
+        var final = call("admin_final_day").catch(function () { return ""; });   // missing before 24-deadlines.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms, numbers, files, final]).then(function (r) {
+          state.finalDay = r[12] || "";
           state.noNumbers = !r[10];
           state.discount = r[10] ? r[10].discount : 0;
           state.numbers = {};
@@ -224,7 +224,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (23-files.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (24-deadlines.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
@@ -336,6 +336,7 @@
       var checked = store.checkContest(id, d, ready);
       return checked.ok ? change("admin_save_contest", { contest: id, details: checked.details, ready: !!ready }) : checked;
     };
+    store.setFinalDay = function (day) { return day ? change("admin_set_final_day", { day: day }) : C.result.fields({ day: "Choose a date." }); };
     store.setContestOpen = function (id, open) {
       return change("admin_set_contest_open", { contest: id, is_open: open }, function () {
         config.segments.forEach(function (s) { if (s.id === id) s.open = open; });

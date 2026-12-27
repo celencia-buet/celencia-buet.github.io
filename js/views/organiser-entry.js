@@ -3,6 +3,7 @@
   "use strict";
   C.views = C.views || {};
 
+  function org(app) { return C.views.organiserState(app); }
   function backButton(app) {
     return C.ui.h("div", null,
       C.ui.button("Back to organiser page", function () { app.back("#/organiser"); }, "quiet small"));
@@ -42,16 +43,16 @@
   function entryFiles(app, r, seg) {
     var h = C.ui.h, store = app.store, list = (seg.fields || []).filter(function (f) { return f.file; });
     if (!list.length) return null;
-    var confirmed = r.payment.status === "verified";
+    var confirmed = r.payment.status === "verified", locked = confirmed || store.deadlineOver(r.segmentId);
     return h("section", { class: "sheet filelist" }, h("h3", null, "Files"),
       list.map(function (f) {
         var x = store.file((r.info || {})[f.id]), link = C.driveLink(x);
         return h("div", { class: "setrow" }, h("div", null, h("b", null, f.label), h("small", null, x ? x.name + ", " + C.fileSize(x.size) : "No file")),
           link ? h("a", { class: "button quiet small", href: link, target: "_blank", rel: "noopener" }, "Open in Drive") : null);
       }),
-      !confirmed ? h("p", { class: "hint" }, "They can replace a file themselves until the payment is confirmed.")
+      !locked ? h("p", { class: "hint" }, "They can replace a file themselves until the payment is confirmed, or the contest's deadline.")
         : h("div", null, h("p", { class: "hint" }, r.filesOpen ? "Unlocked. They can send a new file, once, and then it locks again. The old one stays until the new one arrives."
-            : "Locked, because the payment is confirmed. Unlock it if they sent the wrong file."),
+            : "Locked, because the " + (confirmed ? "payment is confirmed" : "deadline is over") + ". Unlock it if they sent the wrong file."),
           C.ui.button(r.filesOpen ? "Lock it again" : "Unlock file", function () { app.run(store.unlockFiles(r.id, !r.filesOpen), r.filesOpen ? "Locked" : "Unlocked. Tell them to send the new file."); }, "quiet small")));
   }
 
@@ -98,6 +99,14 @@
       return page;
     }
     var seg = app.store.segment(r.segmentId);
+    // After the hard deadline an organiser has to mean it.
+    if (app.store.finalOver() && org(app).late !== r.id) {
+      page.append(C.ui.safe("entry summary", function () { return summary(app, r, seg); }),
+        h("section", { class: "sheet late-gate" }, h("h3", null, "The hard deadline is over"),
+          h("p", null, "It was " + C.text.date(app.store.finalDay()) + ". People see “Changes are closed”, and lists may already be printed or sent. Change this entry only for something serious, and tell whoever has the list."),
+          C.ui.button("Change it anyway", function () { org(app).late = r.id; app.render(); }, "quiet")));
+      return page;
+    }
     var part = function (name, build) { page.append(C.ui.safe(name, function () { return build(app, r, seg); })); };
     part("entry summary", summary);
     part("entry details", details);

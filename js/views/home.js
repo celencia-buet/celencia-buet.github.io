@@ -25,7 +25,7 @@
 
   function daysToEvent(config) {
     var event = parts(config.eventDay);
-    var today = parts(new Date());
+    var today = parts(C.now());
     return event ? Math.max(0, Math.round((utc(event) - utc(today)) / 86400000)) : null;
   }
 
@@ -38,10 +38,12 @@
     var window = /^(\d{1,2} [A-Za-z]+) to (\d{1,2} [A-Za-z]+ \d{4})$/.exec(config.registrationWindow || "");   // the offline demo
     var list = [
       [config.opens ? parts(config.opens) : window && parts(window[1], year), "Registration opens"],
-      [config.closes ? parts(config.closes) : window && parts(window[2], year), "Registration closes"],
-      [parts(config.editAnswersUntil), "Last day to edit answers and send files"],
       [event, "Event day"]
     ].filter(function (x) { return x[0]; });
+    // Contests that close on the same day share a line.
+    var days = {}, live = config.segments.filter(function (s) { return !s.tba && app.store.deadline(s.id); });
+    live.forEach(function (s) { var d = app.store.deadline(s.id); (days[d] = days[d] || []).push(s.name); });
+    Object.keys(days).forEach(function (d) { list.push([parts(d), days[d].length === config.segments.length ? "Last day to register" : "Last day for " + days[d].join(", ")]); });
     list = list.sort(function (a, b) { return utc(a[0]) - utc(b[0]); }).map(function (x) {
       return { date: x[0].d + " " + MONTHS[x[0].m], what: x[1], event: x[1] === "Event day" };
     });
@@ -63,7 +65,7 @@
 
   function hero(app) {
     var cfg = app.config, s = app.session, days = daysToEvent(cfg), site = cfg.site || {};
-    var closes = cfg.closesOn ? "Registration closes " + C.text.date(cfg.closesOn) : cfg.registrationWindow ? "Registration " + cfg.registrationWindow : "";
+    var closes = cfg.registrationWindow ? "Registration " + cfg.registrationWindow : "";
     var go = function () { app.go(s.me || s.newEmail ? "#/pass" : "#/signin"); };
     return h("section", { class: "hero" },
       h("div", { class: "hero-text" },

@@ -44,6 +44,8 @@
       else if (ctx.config.segments.some(function (x) { return x.id !== segId && x.name.toLowerCase() === name.toLowerCase(); })) e.name = "Another contest has this name.";
       if (rules.length > 30 || rules.some(function (r) { return r.length > 300; })) e.rules = "Use at most 30 rules, each under 300 characters.";
       if ((fee !== null || live) && !whole(fee, 10, 100000)) e.fee = "Enter the fee in taka, 10 or more.";
+      var day = api.deadlineProblem(d.closes, live);
+      if (day) e.closes = day;
       if (use.entries && d.type !== seg.type) e.type = "People have registered, so solo or team cannot change.";
       if (d.type === "team") {
         if (!whole(most, 2, 20)) e.maxMembers = "Enter 2 to 20 people.";
@@ -60,7 +62,7 @@
       });
       if (Object.keys(e).length) return C.result.fields(e);
       return C.result.ok({ details: { name: name, date: d.date.trim(), venue: d.venue.trim(), about: d.about.trim(), rules: rules,
-        type: d.type, max_members: most, fee: fee, seats: seats, fields: d.fields.map(function (f) {
+        type: d.type, max_members: most, fee: fee, seats: seats, closes: d.closes || null, fields: d.fields.map(function (f) {
           var x = { id: f.id, label: C.text.collapse(f.label), required: !!f.required };
           if (f.list) x.options = options(f);
           if (f.file) x.file = true;
@@ -74,7 +76,7 @@
       if (!res.ok) return res;
       if (ready && seg.tba) { state.closed = state.closed || {}; state.closed[segId] = true; }   // opening is its own step
       Object.assign(seg, { name: x.name, date: x.date, venue: x.venue, about: x.about, rules: x.rules, type: x.type, maxMembers: x.max_members,
-        fee: x.fee || 0, seats: x.seats, fields: x.fields, tba: !ready && !!seg.tba });
+        fee: x.fee || 0, seats: x.seats, closes: x.closes, fields: x.fields, tba: !ready && !!seg.tba });
       state.contestEdits = state.contestEdits || {};
       state.contestEdits[segId] = Object.assign({}, seg);
       return done();

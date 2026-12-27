@@ -33,10 +33,12 @@
 
   // The database (or the demo rules) refuses too. This just says so before someone fills in the form.
   function closedReason(app, seg) {
-    var now = new Date(), c = app.config;
+    var now = C.now(), c = app.config, last = app.store.deadline(seg.id);
+    // Whoever is in the middle of paying can finish, up to an hour after the deadline.
+    if (C.draft.get(app, seg).hold && (!last || now < new Date(new Date(last + "T23:59:59+06:00").getTime() + HOUR))) return null;
+    if (!seg.tba && app.store.deadlineOver(seg.id)) return "Registration for this contest closed on " + C.text.date(app.store.deadline(seg.id)) + ".";
     if (!app.store.isOpen(seg.id)) return "This contest is not open for registration.";
     if (c.opens && now < c.opens) return "Registration has not opened yet.";
-    if (c.closes && now > c.closes) return "Registration is closed.";
     if (C.views.seatsLeft(seg) === 0) return "All seats for this contest are taken.";
     return null;
   }

@@ -99,6 +99,7 @@
     api.setContestOpen = function (segId, open) {
       if (api.segment(segId).type === "removed") return C.result.message("Unknown contest.");
       if (open && api.segment(segId).tba) return C.result.message("Add this contest's details first. It is still TBA.");
+      if (open && api.deadlineOver(segId)) return C.result.message("Its deadline, " + C.text.date(api.deadline(segId)) + ", is over. Choose a later one under Details and form first.");
       if (open && !api.shownNumbers(segId).length) return C.result.message("Add a payment number for this contest first.");
       state.closed = state.closed || {};
       state.closed[segId] = !open;

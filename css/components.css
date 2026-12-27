@@ -101,6 +101,7 @@ ul.plain li > .row { flex: none; }
 ul.plain li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .joined-note { background: #fdebc0; color: #5c3d00; border-radius: 8px; padding: 10px 14px; margin: 12px 0; font-size: 15px; }
 .joined-note strong { color: inherit; }
+.joined-note.calm { background: #ebe8f8; color: var(--ink); }
 
 /* Where to send the money: the fee, the number and a copy button. */
 .payto { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
@@ -351,3 +352,10 @@ label.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--in
 .noticerow small, .noticerow strong { display: block; }
 .noticerow small { color: var(--muted); font-size: 13px; }
 .status.important { background: var(--loud); color: var(--ink); margin-left: 8px; }
+
+/* What can still be changed, and until when. */
+.until { background: #ebe8f8; border-left: 4px solid var(--cobalt); border-radius: 0 8px 8px 0; padding: 10px 14px; margin: 12px 0; }
+.until p { margin: 2px 0 0; font-size: 15px; }
+.until.ask { background: #fdebc0; border-color: #b27a00; color: #5c3d00; }
+.until.shut { background: #eceef3; border-color: #7a839a; }
+.until b { color: inherit; }

@@ -31,6 +31,7 @@
       var r = api.reg(regId);
       if (!r || r.leaderId !== userId || r.payment.status !== "rejected")
         return C.result.message("This payment cannot be changed.");
+      if (api.finalOver()) return C.result.message(api.lockedMessage(r.segmentId));
       var typed = C.readPayment(input), pay = api.checkPayment(typed, r.id), old = r.payment;
       var errors = Object.assign({}, pay.errors, typed.to ? api.checkPaidTo(r.segmentId, typed) : { paidTo: "Choose the number you sent the money to." });
       if (Object.keys(errors).length) return C.result.fields(errors);

@@ -69,13 +69,14 @@
   function card(app, item) {
     var seg = item.seg;
     if (seg.tba) return tbaCard(app, seg);
-    var where = [C.views.contestTime(seg), seg.venue].filter(Boolean).join(", ");
+    var where = [C.views.contestTime(seg), seg.venue].filter(Boolean).join(", "), last = app.store.isOpen(seg.id) && !item.status && app.store.deadline(seg.id);
     return h("li", null, h("button", { type: "button", class: "ccard", "data-contest": seg.id,
         onclick: function () { app.openContest(seg.id); } },
       h("span", { class: "ctop" }, h("span", null, seg.type === "team" ? "Team of up to " + seg.maxMembers : "Individual"),
         h("strong", null, "৳" + seg.fee, seg.type === "team" ? h("small", null, " per team") : null)),
       h("span", { class: "cname" }, seg.name),
       seg.about ? h("span", { class: "cabout" }, seg.about) : null,
+      last ? h("span", { class: "cabout" }, h("b", null, "Register by " + C.text.date(last).replace(/ \d{4}$/, ""))) : null,
       h("span", { class: "cfoot" }, h("span", null, where),
         item.status ? C.ui.badge(item.status) : app.store.isOpen(seg.id) ? null : h("span", { class: "status rejected" }, "Closed"))));
   }

@@ -7,7 +7,7 @@
     var h = C.ui.h, status = app.store.statusFor(app.session.me, seg.id);
     var same = C.views.sameTime(app, seg);
     var facts = [["When", seg.date], ["Where", seg.venue], ["Entry", seg.tba ? null : C.views.contestMeta(seg)],
-      ["Seats", C.views.seatsLeft(seg) === null ? null : C.views.seatsLeft(seg) + " of " + seg.seats + " left"]]
+      ["Deadline", seg.tba || !app.store.deadline(seg.id) ? null : "End of " + C.text.date(app.store.deadline(seg.id))], ["Seats", C.views.seatsLeft(seg) === null ? null : C.views.seatsLeft(seg) + " of " + seg.seats + " left"]]
       .filter(function (x) { return x[1]; });
     return h("section", { class: "sheet" },
       h("div", { class: "row" }, h("h1", { class: "title" }, seg.name), status ? C.ui.badge(status) : seg.tba ? h("span", { class: "status tba" }, "TBA") : null),
@@ -54,7 +54,16 @@
       if (!r) app.store.invitesFor(me, seg.id).forEach(function (invite) {
         side.append(safe("invitation", function () { return C.views.inviteCard(app, invite); }));
       });
-      side.append(safe("registration", function () {
+      var ended = !r && app.store.deadlineOver(seg.id) && app.store.state.regs.find(function (x) {
+        return x.segmentId === seg.id && x.members.some(function (m) { return m.userId === me && m.status === "invited"; });
+      });
+      if (ended) side.append(h("section", { class: "sheet" }, h("h2", null, "Your invite has ended"),
+        h("p", null, app.store.user(ended.leaderId).name + " invited you to team " + ended.teamName + ". It had to be answered by " + C.text.date(app.store.deadline(seg.id)) + ".",
+          app.store.finalOver() ? "" : " If you still want to join, contact the organisers as soon as you can.")));
+      // Someone invited answers first, so the sign-up form does not look like one more thing to fill in.
+      // Whoever is already paying for their own team keeps the form.
+      var invited = !r && app.store.invitesFor(me, seg.id).length && !C.draft.get(app, seg).hold;
+      if (!invited) side.append(safe("registration", function () {
         return r ? C.views.registrationCard(app, seg, r) : C.views.signupCard(app, seg);
       }));
     }

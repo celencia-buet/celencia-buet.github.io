@@ -30,7 +30,7 @@ ok(psql(from, "select t.as('admin@x.com');\nset role authenticated;\nselect admi
 
 const setup = ["fake-supabase.sql", "../1-setup.sql", "../2-placeholder-data.sql", "../4-random-ids.sql", "../5-reference-codes.sql",
   "../6-submissions.sql", "../7-universities.sql", "../8-ambassadors.sql", "../9-clubs.sql", "../10-backup.sql", "../12-notices.sql", "../13-notice-details.sql",
-  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql", "../19-ambassador-questions.sql", "../20-payments.sql", "../21-cancel-payment.sql", "../22-contest-editor.sql", "../23-files.sql"];
+  "../14-receiving.sql", "../15-truss.sql", "../16-registration-checks.sql", "../17-history-errors.sql", "../18-ambassador-call.sql", "../19-ambassador-questions.sql", "../20-payments.sql", "../21-cancel-payment.sql", "../22-contest-editor.sql", "../23-files.sql", "../24-deadlines.sql"];
 function emptyDatabase() {
   execFileSync("dropdb", ["--if-exists", to], { stdio: "ignore" });
   execFileSync("createdb", [to]);
@@ -63,8 +63,17 @@ ok(psql(to, "select nextval(pg_get_serial_sequence('app.entries', 'id')) > max(i
 // queue places carry on after a restore, so a new arrival goes to the back
 ok(psql(to, "select nextval('app.truss_place') > coalesce(max(place), 0) from app.trusses;") === "t", "new arrivals join the back of the queues");
 
+// a backup taken before 24-deadlines.sql has no deadlines
+const before24 = JSON.parse(JSON.stringify(backup));
+before24.schema = 23;
+before24.tables.settings.forEach((r) => delete r.final_day);
+before24.tables.contests.forEach((r) => delete r.closes);
+emptyDatabase();
+restore.sql(before24).forEach((p) => psql(to, p));
+ok(psql(to, "select count(*) from app.contests where closes is not null;") === "0" && psql(to, "select count(*) from app.entries;") === String(backup.tables.entries.length), "a backup from before the deadlines restores");
+
 // a backup taken before 23-files.sql has no files
-const before23 = JSON.parse(JSON.stringify(backup));
+const before23 = JSON.parse(JSON.stringify(before24));
 before23.schema = 22;
 delete before23.tables.files;
 before23.tables.entries.forEach((r) => delete r.files_open);

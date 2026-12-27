@@ -11,9 +11,7 @@
       return null;
     }
 
-    // After registration closes only an organiser changes teams. Declining an invite is always allowed.
-    api.teamsLocked = function () { return !!ctx.config.closes && new Date() > ctx.config.closes; };
-    var LOCKED = "Registration is closed, so teams cannot change now. Contact the organisers.";
+    // After the contest's deadline only an organiser changes teams (deadlines.js). Declining an invite is always allowed.
 
     api.joinedCount = function (r) { return r.members.filter(function (m) { return m.status === "accepted"; }).length; };
     // A team with fewer people joined than its contest needs.
@@ -26,10 +24,10 @@
     };
 
     // Everything about a team registration except the payment.
-    function checkTeam(leaderId, segId, input) {
+    function checkTeam(leaderId, segId, input, now) {
       var seg = api.segment(segId);
       if (!api.user(leaderId) || seg.type !== "team") return C.result.message("Unknown participant or segment.");
-      if (!api.isOpen(segId)) return C.result.message("This contest is not open for registration.");
+      if (!api.takes(leaderId, segId, now)) return C.result.message("This contest is not open for registration.");
       if (api.joined(leaderId, segId)) return C.result.message("You are already in a team for this contest.");
       var errors = {};
       var teamName = C.text.collapse(input.teamName);
@@ -53,7 +51,7 @@
 
     // Before paying: would this be accepted? Saves nothing.
     api.checkRegistration = function (me, segId, entry, now) {
-      var res = api.segment(segId).type === "team" ? checkTeam(me, segId, entry) : api.checkSolo(me, segId, entry.info);
+      var res = api.segment(segId).type === "team" ? checkTeam(me, segId, entry, now) : api.checkSolo(me, segId, entry.info, now);
       if (res.errors && res.errors.form) return res;
       var errors = Object.assign({}, res.errors), code = api.checkRefCode(entry.refCode, me, segId, now);
       if (code.error) errors.refCode = code.error;
@@ -62,7 +60,7 @@
 
     // Used by registerHeld (checkout.js), which sets what was paid.
     api.registerTeam = function (leaderId, segId, input, now) {
-      var seg = api.segment(segId), team = checkTeam(leaderId, segId, input);
+      var seg = api.segment(segId), team = checkTeam(leaderId, segId, input, now);
       if (team.errors && team.errors.form) return team;
       var pay = api.checkPayment(input.payment), code = api.checkRefCode(input.payment && input.payment.refCode, leaderId, segId, now);
       var errors = Object.assign({}, team.errors, pay.errors, code.error ? { refCode: code.error } : null);
@@ -83,7 +81,7 @@
     api.invite = function (leaderId, regId, rawId) {
       var r = api.reg(regId);
       if (!r || r.leaderId !== leaderId) return C.result.message("Only the team leader can add members.");
-      if (api.teamsLocked()) return C.result.message(LOCKED);
+      if (api.deadlineOver(r.segmentId)) return C.result.message(api.lockedMessage(r.segmentId));
       var id = api.normId(rawId);
       var problem = inviteProblem(leaderId, id, r.segmentId);
       var active = r.members.filter(function (m) { return m.status !== "declined"; });
@@ -100,7 +98,7 @@
     api.withdrawInvite = function (leaderId, regId, userId) {
       var r = api.reg(regId);
       if (!r || r.leaderId !== leaderId) return C.result.message("Only the team leader can withdraw an invite.");
-      if (api.teamsLocked()) return C.result.message(LOCKED);
+      if (api.deadlineOver(r.segmentId)) return C.result.message(api.lockedMessage(r.segmentId));
       var m = r.members.find(function (x) { return x.userId === userId && x.status === "invited"; });
       if (!m) return C.result.message("This invite has already been answered.");
       r.members.splice(r.members.indexOf(m), 1);
@@ -112,7 +110,7 @@
       var r = api.reg(regId);
       var m = r && r.members.find(function (x) { return x.userId === userId && x.status === "invited"; });
       if (!m) return C.result.message("This invitation is no longer open.");
-      if (accept && api.teamsLocked()) return C.result.message(LOCKED);
+      if (accept && api.deadlineOver(r.segmentId)) return C.result.message(api.lockedMessage(r.segmentId));
       if (accept && api.joined(userId, r.segmentId)) return C.result.message("You are already in a team for this contest.");
       m.status = accept ? "accepted" : "declined";
       ctx.changed();
@@ -122,9 +120,7 @@
     api.leaveTeam = function (userId, regId) {
       var r = api.reg(regId);
       if (!r || r.leaderId === userId) return C.result.message("The leader cannot leave the team.");
-      if (r.payment.status === "verified")
-        return C.result.message("The team is confirmed. Contact the organisers to change it.");
-      if (api.teamsLocked()) return C.result.message(LOCKED);
+      if (api.deadlineOver(r.segmentId)) return C.result.message(api.lockedMessage(r.segmentId));
       r.members = r.members.filter(function (m) { return m.userId !== userId; });
       ctx.changed();
       return C.result.ok();

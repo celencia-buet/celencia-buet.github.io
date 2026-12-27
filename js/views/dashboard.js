@@ -43,8 +43,7 @@
 
   // For someone with an ID who is in no contest yet, while there is still one to join.
   function choose(app) {
-    var h = C.ui.h, closes = app.config.closes;
-    if (closes && new Date() > closes) return null;
+    var h = C.ui.h;
     if (!app.config.segments.some(function (x) { return app.store.isOpen(x.id); })) return null;
     return h("section", { class: "sheet choose" },
       h("div", null, h("h2", null, "You have your ID"), h("p", { class: "hint" }, "Next, pick the contests you want to take part in.")),

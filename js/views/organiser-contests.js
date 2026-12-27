@@ -7,6 +7,7 @@
   function state(app, seg) {
     var h = C.ui.h;
     return seg.tba ? h("span", { class: "status tba" }, "TBA")
+      : app.store.deadlineOver(seg.id) ? h("span", { class: "status rejected" }, "Deadline over")
       : app.store.isOpen(seg.id) ? h("span", { class: "status verified" }, "Open") : h("span", { class: "status rejected" }, "Closed");
   }
   function kind(seg) {
@@ -22,6 +23,8 @@
   function summary(app, seg, numbers) {
     var h = C.ui.h, store = app.store, org = C.views.organiserState(app);
     var open = store.isOpen(seg.id);
+    var over = store.deadlineOver(seg.id), regs = store.state.regs.filter(function (r) { return r.segmentId === seg.id && r.payment.status !== "rejected"; });
+    var waiting = regs.filter(function (r) { return store.unanswered(r); }).length;
     var set = function (value) {
       app.run(store.setContestOpen(seg.id, value), value ? seg.name + " is open" : seg.name + " is closed");
     };
@@ -30,6 +33,8 @@
       h("p", { class: "hint" }, kind(seg)),
       store.shownNumbers(seg.id).length ? null : h("p", { class: "joined-note" }, "No payment number yet. It cannot open until it has one."),
       seg.tba ? h("p", null, "Visitors see its name, time and place, marked TBA. It can open once its details and a payment number are added.") : null,
+      seg.tba ? null : h("p", { class: "until" + (over ? " ask" : "") }, h("b", null, (over ? "Closed since the end of " : "Deadline: end of ") + C.text.date(store.deadline(seg.id))), h("br"),
+        over ? "Teams and answers are final. Only you can change them now, under Manage." : seg.type === "team" && waiting ? (waiting === 1 ? "1 team is" : waiting + " teams are") + " still waiting for a teammate to accept." : "After it, only you can change an entry."),
       h("p", null, h("b", null, numbers.entries), numbers.entries === 1 ? " entry, " : " entries, ",
         h("b", null, numbers.waiting), " to check"),
       seg.seats ? [h("meter", { min: 0, max: seg.seats, value: Math.min(numbers.entries, seg.seats), "aria-label": "Seats taken" }),
@@ -45,7 +50,7 @@
             return store.toCsv(store.exportList(seg.id, "confirmed", C.views.listTicks(app, seg.id)));
           });
         }, "quiet small"),
-        seg.tba ? null : open ? C.ui.confirmButton("Close", function () { set(false); })
+        seg.tba ? null : over ? C.ui.button("Change the deadline", function () { app.tab("contests", seg.id + "/edit"); }, "quiet small") : open ? C.ui.confirmButton("Close", function () { set(false); })
           : C.ui.button(numbers.entries ? "Reopen" : "Open registration", function () { set(true); }, "quiet small")),
       h("p", { class: "hint" }, "A closed contest takes no new registrations. Existing ones stay. Download list gives the confirmed people, " +
         "with the columns you last ticked for this contest under Settings."));

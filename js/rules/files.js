@@ -18,14 +18,14 @@
       (seg.fields || []).filter(function (f) { return f.file && !f.off; }).forEach(function (f) { out[f.id] = (api.myFile(me, seg.id, f.id) || {}).id || ""; });
       return out;
     };
-    // Confirmed means locked, until the admin unlocks it for one replacement.
-    api.fileLocked = function (r) { return !!r && r.payment.status === "verified" && !r.filesOpen; };
+    // Confirmed, or past the contest's deadline, means locked, until the admin unlocks it for one replacement.
+    api.fileLocked = function (r) { return !!r && !r.filesOpen && (r.payment.status === "verified" || api.deadlineOver(r.segmentId)); };
 
     api.sendFile = function (me, place, field, label, file) {
       return new Promise(function (resolve) {
         setTimeout(function () {
           var r = state.regs.find(function (x) { return x.leaderId === me && x.segmentId === place; }), old = api.myFile(me, place, field);
-          if (api.fileLocked(r)) return resolve(C.result.message("Your payment is confirmed, so this file is locked. If it is the wrong one, contact the organisers."));
+          if (api.fileLocked(r)) return resolve(C.result.message(r.payment.status === "verified" ? "Your payment is confirmed, so this file is locked. If it is the wrong one, contact the organisers." : api.lockedMessage(place)));
           state.nextFile = (state.nextFile || 0) + 1;
           var id = "file" + state.nextFile, end = file.type === "application/pdf" ? ".pdf" : file.type === "image/png" ? ".png" : ".jpg";
           if (old) delete state.files[old.id];

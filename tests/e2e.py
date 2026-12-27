@@ -27,7 +27,7 @@ with sync_playwright() as p:
     check("the banner shows the days to the event", page.locator(".idcard .days").count() == 1)
     check("home page has no sign-in box, only a button", page.locator("[name=email]").count() == 0 and page.locator("#tab-participant").inner_text() == "Sign in")
     check("home page lists no contests, only a button to them", page.locator(".ccard").count() == 0 and page.locator(".hero >> text=See the contests").count() == 1)
-    check("home page shows the dates to remember", page.locator(".keydates > div").count() == 5 and "1 to 7 Jan" in page.inner_text(".keydates"))
+    check("home page shows the dates to remember", page.locator(".keydates > div").count() == 4 and "Last day to register" in page.inner_text(".keydates") and "1 to 7 Jan" in page.inner_text(".keydates"))
     check("home page has no sponsors part until there are some", page.locator(".sponsors > *").count() == 0)
     check("common questions open and close", page.locator(".faq p").count() == 0)
     page.click(".faq button >> nth=1")
@@ -210,7 +210,8 @@ with sync_playwright() as p:
     back()
     page.click(".todo [data-todo=team]")
     page.wait_for_selector(".cols")
-    page.click("text=Join team")
+    check("an invited person sees the invite, how many joined and no sign-up form", "You have not joined yet" in page.inner_text(".joined-note") and page.locator(".signup").count() == 0)
+    page.click("button:text-is(\"Join team\")")
     check("invite can be accepted", page.locator("text=Team Demo Team").count() == 1)
     check("and the dot goes", page.locator(".dot").count() == 0)
     back()
@@ -262,7 +263,7 @@ with sync_playwright() as p:
     tab("Home")
     check("rejected payment leaves the count", headline() == ["3", "4", "৳700"])
     tab("Settings")
-    check("lists and settings starts as cards", page.locator(".menu-card").count() == 4 and page.locator("#export-contest").count() == 0)
+    check("lists and settings starts as cards", page.locator(".menu-card").count() == 5 and page.locator("#export-contest").count() == 0)
     boxes = [page.locator(".menu-card").nth(i).bounding_box() for i in range(4)]
     gaps = [round(page.locator(".menu-card").nth(i).bounding_box()["y"] + page.locator(".menu-card").nth(i).bounding_box()["height"]
                   - (lambda b: b["y"] + b["height"])(page.locator(".menu-card").nth(i).locator("button").bounding_box())) for i in range(4)]
@@ -725,7 +726,7 @@ with sync_playwright() as p:
     page.wait_for_selector(".pass")
     check("a teammate with an unanswered invite is told about the invite", "1 team invite" in page.inner_text(".todo"))
     page.click(".todo [data-todo=team]")
-    page.click("text=Join team")
+    page.click("button:text-is(\"Join team\")")
     page.click("#tab-participant")
     page.wait_for_selector(".pass")
     check("but not about the leader's rejected payment", page.locator(".todo").count() == 0 and page.locator(".dot").count() == 0 and page.locator(".choose").count() == 0)

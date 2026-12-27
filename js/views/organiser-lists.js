@@ -62,6 +62,20 @@
       url ? h("div", { class: "row over" }, check) : null, said);
   }
 
+  // The hard deadline, and every contest's own next to it.
+  function deadlines(app) {
+    var h = C.ui.h, store = app.store, field = C.ui.field("day", "Hard deadline", { type: "date", value: store.finalDay() });
+    return h("div", { class: "stack" }, h("section", { class: "sheet formbox" }, h("h2", null, "Hard deadline"),
+      h("p", { class: "hint" }, "One date for the whole event. Between a contest's own deadline and this one, people can ask you for a change, and you decide. Visitors do not see this date. Only someone with a rejected payment does, because they must send it again by then. After it, the site says “Changes are closed”. You can still change an entry, after a warning."),
+      app.form(field, "Save", function (d) { return store.setFinalDay(d.day); }, "Hard deadline saved")),
+      h("section", { class: "sheet" }, h("h2", null, "Each contest"),
+        h("p", { class: "hint" }, "The last day to sign up, change the team and change answers."),
+        app.config.segments.map(function (s) {
+          return h("div", { class: "setrow" }, h("div", null, h("b", null, s.name), h("small", null, s.tba && !s.closes ? "TBA, no date yet" : "End of " + C.text.date(store.deadline(s.id)) + (store.deadlineOver(s.id) ? ", over" : ""))),
+            C.ui.button("Change", function () { app.tab("contests", s.id + "/edit"); }, "quiet small"));
+        })));
+  }
+
   // One card on the first screen of this section.
   function card(key, title, text, button) {
     var h = C.ui.h;
@@ -77,6 +91,7 @@
     review.disabled = !waiting;
     return h("div", { class: "menus" },
       card("notices", "Notices", "Write a notice, or remove an old one. An important one is a yellow banner on every page.", open("notices", "Write a notice")),
+      card("deadlines", "Deadlines", app.store.finalDay() ? "Hard deadline: " + C.text.date(app.store.finalDay()) + ". Each contest has its own before it." : "Not set yet.", open("deadlines", "Change", "quiet")),
       card("lists", "Lists and downloads", "Make a list for another organiser, participants CSV, who used which code, T-shirt sizes.",
         open("lists", "Make a list", "quiet")),
       card("universities", "New universities" + (waiting ? " (" + waiting + ")" : ""),
@@ -104,6 +119,7 @@
       },
       universities: function () { return [part("new universities", C.views.newUniversities)]; },
       notices: function () { return [part("notices", C.views.organiserNotices)]; },
+      deadlines: function () { return [part("deadlines", deadlines)]; },
       teams: function () { return [part("teams", smallTeams)]; },
       drive: app.live ? function () { return [part("Google Drive", driveBox)]; } : null,
       access: app.live ? function () { return [part("access list", C.views.staff)]; } : null,

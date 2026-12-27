@@ -16,6 +16,9 @@ function setup(count, config = CONFIG) {
 }
 
 C.FAKE_SEND = 0;
+let today = "2027-01-05";                                  // the tests' own calendar
+C.now = () => new Date(today + "T10:00:00+06:00");
+const on = (day, f) => { const was = today; today = day; try { return f(); } finally { today = was; } };
 const sendPhoto = (s, who) => s.sendFile(who, "call", "photo", "Photo", { name: "me.jpg", size: 1000, type: "image/jpeg" });
 
 test("phone formats collapse to one value", () => {
@@ -128,14 +131,13 @@ test("status per contest", () => {
     "same team name is fine in another contest");
 });
 
-test("answers: only the registrant, only until the cutoff", () => {
+test("answers: only the registrant, only until the contest's deadline", () => {
   const { s, ids: [a, b] } = setup(2);
   const r = s.registerSolo(a, "cad", pay("TRX000001"), { software: "AutoCAD" }).reg;
-  const before = new Date("2027-01-25T23:00:00+06:00"), after = new Date("2027-01-26T00:30:00+06:00");
-  assert.ok(!s.updateAnswers(b, r.id, { software: "Other" }, before).ok);
-  assert.ok(s.updateAnswers(a, r.id, { software: "" }, before).errors.info_software);
-  assert.ok(s.updateAnswers(a, r.id, { software: "Other" }, before).ok);
-  assert.ok(!s.updateAnswers(a, r.id, { software: "AutoCAD" }, after).ok);
+  assert.ok(!s.updateAnswers(b, r.id, { software: "Other" }).ok);
+  assert.ok(s.updateAnswers(a, r.id, { software: "" }).errors.info_software);
+  assert.ok(on("2027-01-22", () => s.updateAnswers(a, r.id, { software: "Other" })).ok);
+  assert.ok(!on("2027-01-23", () => s.updateAnswers(a, r.id, { software: "AutoCAD" })).ok);
   assert.strictEqual(r.info.software, "Other");
 });
 
@@ -552,7 +554,7 @@ test("a TBA contest is never open", () => {
 // ---------------------------------------------------------------- the contest editor and the switch for codes (22-contest-editor.sql)
 const editable = () => { const cfg = JSON.parse(JSON.stringify(CONFIG)); return { cfg, s: C.createStore(cfg, C.sampleState(cfg)) }; };
 const typed = (seg, more) => Object.assign({ name: seg.name, date: seg.date, venue: seg.venue, about: seg.about, rules: seg.rules.join("\n"), type: seg.type, maxMembers: String(seg.maxMembers),
-  fee: String(seg.fee), seats: "", fields: seg.fields.map((f) => ({ id: f.id, label: f.label, required: !!f.required, list: !!f.options, options: (f.options || []).join("\n"), off: false })) }, more);
+  fee: String(seg.fee), seats: "", closes: seg.closes || "", fields: seg.fields.map((f) => ({ id: f.id, label: f.label, required: !!f.required, list: !!f.options, options: (f.options || []).join("\n"), off: false })) }, more);
 test("editing a contest: mistakes are named, a TBA one opens in its own step", () => {
   const { cfg, s } = editable(), seg = cfg.segments.find((x) => x.id === "poster");
   seg.tba = true; seg.fee = 0;
@@ -572,9 +574,8 @@ test("editing a contest with people in it keeps what they gave", () => {
   d.fields.push({ id: "q1", label: "Topic", required: true, list: false, options: "" });
   assert.ok(s.saveContest("team", d, false).ok);
   assert.equal(r.payment.amount, 500);
-  const now = new Date("2027-01-20T00:00:00+06:00");
-  assert.ok(s.updateAnswers(r.leaderId, r.id, { idea: "changed" }, now).errors.info_q1);
-  assert.ok(s.updateAnswers(r.leaderId, r.id, { q1: "Water" }, now).ok);
+  assert.ok(s.updateAnswers(r.leaderId, r.id, { idea: "changed" }).errors.info_q1);
+  assert.ok(s.updateAnswers(r.leaderId, r.id, { q1: "Water" }).ok);
   assert.deepEqual(r.info, { idea: "Sample answer", q1: "Water" });
 });
 test("codes: money back later is the full fee, no time limit, and nobody is refused for places", () => {
@@ -615,7 +616,7 @@ test("files: needed before paying, replaced until confirmed, then locked until u
   s.unlockFiles(reg.id, true);
   assert.ok((await send("three.pdf")).ok && s.file(reg.info.sheet).name === "three.pdf");
   assert.ok(!(await send("four.pdf")).ok);
-  assert.ok(s.updateAnswers(me, reg.id, { title: "New", power: "No" }, new Date("2027-01-20T00:00:00+06:00")).ok);
+  assert.ok(s.updateAnswers(me, reg.id, { title: "New", power: "No" }).ok);
   assert.deepEqual([reg.info.title, s.file(reg.info.sheet).name], ["New", "three.pdf"]);
   const rows = s.fileRows("showcase");
   assert.deepEqual(rows[0].slice(-1), ["Project summary"]);
@@ -629,4 +630,49 @@ test("files: needed before paying, replaced until confirmed, then locked until u
 test("a link to a file in the Drive", () => {
   assert.equal(C.driveLink({ driveId: "a/b" }), "https://drive.google.com/file/d/a%2Fb/view");
   assert.equal(C.driveLink(null), "");
+});
+
+// ---------------------------------------------------------------- deadlines (24-deadlines.sql)
+test("deadlines: each contest locks on its own day, the hard deadline ends the rest", async () => {
+  const cfg = copy(); cfg.finalDay = "2027-01-20";
+  for (const x of cfg.segments) x.closes = "2027-01-18";
+  cfg.segments.find((x) => x.id === "team").closes = "2027-01-10";
+  const { s, ids: [a, b, c, d] } = setup(4, cfg);
+  const r = s.registerTeam(a, "team", { teamName: "Alpha", memberIds: [b, c], payment: pay("TRX000001") }).reg;
+  assert.ok(s.respondInvite(b, r.id, true).ok);
+  s.setPaymentStatus(r.id, "verified");
+  assert.ok(on("2027-01-10", () => s.leaveTeam(b, r.id)).ok, "leaving is possible on the last day, also when confirmed");
+  assert.ok(on("2027-01-10", () => s.invite(a, r.id, b)).ok && s.respondInvite(b, r.id, true).ok);
+  on("2027-01-12", () => {
+    assert.equal(s.stage("team"), "ask"); assert.equal(s.stage("cad"), "open");
+    assert.ok(!s.isOpen("team") && s.isOpen("cad"));
+    for (const x of [s.leaveTeam(b, r.id), s.invite(a, r.id, d), s.withdrawInvite(a, r.id, c), s.respondInvite(c, r.id, true), s.updateAnswers(a, r.id, { idea: "x" })])
+      assert.match(x.errors.form, /deadline for this contest is over/);
+    assert.equal(s.invitesFor(c, "team").length, 0);
+    assert.ok(!s.registerTeam(d, "team", { teamName: "Late", memberIds: [], payment: pay("TRX000009") }).ok);
+    assert.match(s.setContestOpen("team", true).errors.form, /10 January 2027, is over/);
+    assert.ok(s.adminAddMember(r.id, c).ok, "the admin still can");
+  });
+  const solo = s.registerSolo(d, "cad", pay("TRX000002"), { software: "Other" }).reg, send = { paidTo: s.numbers("cad")[0].method + "|" + s.numbers("cad")[0].number, sender: "01710000000", trxId: "TRX000003" };
+  s.setPaymentStatus(solo.id, "rejected");
+  assert.match(on("2027-01-21", () => s.resubmitPayment(d, solo.id, send)).errors.form, /Changes are closed/);
+  assert.ok(on("2027-01-20", () => s.resubmitPayment(d, solo.id, send)).ok, "a rejected payment can be sent again until the hard deadline");
+  assert.ok(on("2027-01-21", () => s.adminUpdateEntry(solo.id, { info: {}, payment: { ...pay("TRX000004"), amount: 200, owed: 0 } })).ok);
+});
+test("deadlines: whoever was paying has one more hour, and the dates keep their order", () => {
+  const cfg = copy(), { s, ids: [a, b] } = setup(2, cfg), end = new Date("2027-01-23T00:00:00+06:00").getTime(), at = (min) => new Date(end + min * 60000);
+  const entry = { info: {}, memberIds: [], refCode: "" }, money = { paidTo: s.numbers("quiz")[0].method + "|" + s.numbers("quiz")[0].number, sender: "01710000000", trxId: "TRX000001" };
+  assert.ok(s.holdRegistration(a, "quiz", entry, at(-5)).ok);
+  const real = C.now;
+  try {
+    C.now = () => at(70); assert.ok(!s.registerHeld(a, "quiz", entry, money, at(70)).ok);
+    C.now = () => at(20); assert.ok(!s.holdRegistration(b, "quiz", entry, at(20)).ok);
+    assert.ok(s.registerHeld(a, "quiz", entry, money, at(20)).ok);
+  } finally { C.now = real; }
+  assert.match(s.setFinalDay("2027-01-20").errors.day, /later deadline/);
+  assert.ok(s.setFinalDay("").errors.day && s.setFinalDay("2027-01-26").ok);
+  const seg = cfg.segments.find((x) => x.id === "quiz");
+  assert.match(s.saveContest("quiz", typed(seg, { closes: "2027-01-27" }), false).errors.closes, /hard deadline, 26 January 2027/);
+  assert.ok(s.saveContest("quiz", typed(seg, { closes: "" }), false).errors.closes);
+  assert.ok(s.saveContest("quiz", typed(seg, { closes: "2027-01-26" }), false).ok && seg.closes === "2027-01-26");
 });

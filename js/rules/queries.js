@@ -22,7 +22,7 @@
     // Demo: closed contests are in state.closed. Live: the database sends `open` with the contest.
     api.isOpen = function (segId) {
       var seg = api.segment(segId);
-      return !seg.tba && seg.open !== false && !(state.closed || {})[segId];
+      return !seg.tba && seg.open !== false && !(state.closed || {})[segId] && !api.deadlineOver(segId);
     };
     api.findUserByEmail = function (email) {
       var e = C.text.email(email);
@@ -44,7 +44,7 @@
     };
     api.invitesFor = function (userId, segId) {
       return state.regs.filter(function (r) {
-        return r.segmentId === segId && r.members.some(function (m) {
+        return r.segmentId === segId && !api.deadlineOver(segId) && r.members.some(function (m) {
           return m.userId === userId && m.status === "invited";
         });
       });

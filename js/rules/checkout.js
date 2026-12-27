@@ -120,6 +120,7 @@
     api.payRest = function (me, regId, d) {
       var r = api.reg(regId), p = r && r.payment, pay = C.readPayment(d);
       if (!r || r.leaderId !== me || !p.owed || p.status !== "pending") return C.result.message("Nothing is left to pay for this registration.");
+      if (api.finalOver()) return C.result.message(api.lockedMessage(r.segmentId));
       var errors = Object.assign({}, api.checkPayment(pay).errors, checkTo(r.segmentId, pay));
       if (Object.keys(errors).length) return C.result.fields(errors);
       p.second = { method: pay.method, sender: C.text.phone(pay.sender), trxId: C.text.trxId(pay.trxId), to: pay.to, amount: p.owed };

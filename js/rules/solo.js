@@ -5,10 +5,10 @@
     var state = ctx.state, api = ctx.api;
 
     // Everything about a solo registration except the payment.
-    api.checkSolo = function (userId, segId, info) {
+    api.checkSolo = function (userId, segId, info, now) {
       var seg = api.segment(segId);
       if (!api.user(userId) || seg.type !== "solo") return C.result.message("Unknown participant or segment.");
-      if (!api.isOpen(segId)) return C.result.message("This contest is not open for registration.");
+      if (!api.takes(userId, segId, now)) return C.result.message("This contest is not open for registration.");
       if (api.joined(userId, segId)) return C.result.message("You are already registered for " + seg.name + ".");
       var details = api.checkInfo(seg, api.withFiles(userId, seg, info));
       return { ok: !Object.keys(details.errors).length, errors: details.errors, info: details.value };
@@ -16,7 +16,7 @@
 
     // Used by registerHeld (checkout.js), which sets what was paid.
     api.registerSolo = function (userId, segId, payment, info, now) {
-      var seg = api.segment(segId), checked = api.checkSolo(userId, segId, info);
+      var seg = api.segment(segId), checked = api.checkSolo(userId, segId, info, now);
       if (checked.errors && checked.errors.form) return checked;
       var pay = api.checkPayment(payment), code = api.checkRefCode(payment && payment.refCode, userId, segId, now);
       var errors = Object.assign({}, checked.errors, pay.errors, code.error ? { refCode: code.error } : null);
