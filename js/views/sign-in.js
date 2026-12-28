@@ -4,6 +4,12 @@
   C.views = C.views || {};
   C.views.signIn = function (app) {
     var h = C.ui.h;
+    var inside = app.live ? C.insideApp(navigator.userAgent) : null;
+    if (inside) return h("div", { class: "sheet narrow" },
+      h("h2", null, "Sign in"),
+      C.ui.safe("open in browser", function () { return C.views.openInBrowser(app, inside); }),
+      C.ui.privacyNote(),
+      C.ui.button("Try Google sign-in here anyway", function () { app.signInGoogle(); }, "quiet"));
     if (app.live) return h("div", { class: "sheet narrow" },
       h("h2", null, "Sign in"),
       h("p", null, "Use your Google account. You get one Celencia ID for every contest."),

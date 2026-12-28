@@ -48,6 +48,8 @@
     },
     localPhone: function (p) { return "0" + p.slice(4, 8) + "-" + p.slice(8); },
     studentId: function (s) { return ascii(s).toUpperCase().replace(/[^\p{L}\p{N}]/gu, ""); },
+    // The digits of a BUET student ID without the century: some write 2104109, some 202104109.
+    buetId: function (s) { return String(s || "").replace(/\D/g, "").replace(/^20(?=\d{7}$)/, ""); },
     university: function (s) { return ascii(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ""); },
     trxId: function (s) { return ascii(s).toUpperCase().replace(/\s/g, ""); },
     refCode: function (s) { return ascii(s).toUpperCase().replace(/\s/g, ""); },

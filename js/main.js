@@ -250,10 +250,14 @@
     var failed = (location.search + location.hash).match(/error_description=([^&]+)/);
     readAddress();
     app.render();
-    app.store.start().then(function () {
+    // A phone can lose its signal for a moment: try once more before saying so. An answer from the database is not tried again.
+    app.store.start().catch(function (e) {
+      if (e && e.rpc && e.code) throw e;
+      return new Promise(function (done) { setTimeout(done, 2000); }).then(app.store.start);
+    }).then(function () {
       if (failed) {
         var reason = decodeURIComponent(failed[1].replace(/\+/g, " "));
-        C.ui.toast("Sign-in failed: " + reason);
+        C.ui.toast(/state/i.test(reason) ? "Sign-in did not finish. Please try again." : "Sign-in failed: " + reason);
         C.report("Sign in with Google failed", "Sign-in failed: " + reason, { message: reason });
       }
       var fresh = "";   // just back from Google: where to go

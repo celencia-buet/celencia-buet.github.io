@@ -30,7 +30,7 @@
       ? h("a", { href: site.facebookUrl, target: "_blank", rel: "noopener" }, "Facebook page") : null;
     return h("div", { class: "in" },
       h("div", null, h("div", { class: "name" }, "CELENCIA 2.0"), (site.department ? site.department + ", " : "") + "BUET"),
-      h("div", null, mail ? ["Questions: ", mail, h("br")] : null, fb),
+      h("div", null, mail ? ["Questions: ", mail, h("br")] : null, fb ? [fb, h("br")] : null, C.views.helpLinks(app, "Need help? ")),
       h("div", null, h("a", { href: "privacy.html", target: "_blank", rel: "noopener" }, "How we use your details")));
   }
 

@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql", "database/27-student-id.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql", "database/27-student-id.sql", "database/28-edit-profile.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -1168,7 +1168,7 @@ with sync_playwright() as p:
         c.execute("truncate app.volunteers, app.files, app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
         c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
         c.execute("delete from app.notices")
-    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql"), "-f", str(ROOT / "database/27-student-id.sql")], check=True, capture_output=True)
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql"), "-f", str(ROOT / "database/27-student-id.sql"), "-f", str(ROOT / "database/28-edit-profile.sql")], check=True, capture_output=True)
     sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
     page.evaluate("localStorage.clear()")
     page.set_viewport_size({"width": 360, "height": 740})
@@ -1517,6 +1517,27 @@ with sync_playwright() as p:
     page.reload()
     check("another department is told why", see("Only for BUET Civil students") and page.locator(".wants").count() == 0)
     snap("vol-other")
+    check("with someone to message instead of a second account", page.get_attribute(".callform .helpnote a", "href").startswith("https://m.me/"))
+    page.click("text=Edit my student ID")
+    page.wait_for_selector(".editprofile")
+    snap("edit-profile")
+    page.fill("[name=studentId]", "202304072")
+    page.click("text=Save changes")
+    check("an ID in use is refused, however it is written", see("already registered"))
+    page.fill("[name=studentId]", "2304073")
+    page.click("text=Save changes")
+    page.wait_for_selector(".wants")
+    check("a corrected ID goes straight back to the form, which is now open to them", page.evaluate("location.hash") == "#/volunteer" and sql("select student_id from app.profiles where email = 'vol2@x.com'")[0] == "2304073")
+    page.click("#tab-participant")
+    page.wait_for_selector(".pass button.edit")
+    spot = page.locator(".pass button.edit").bounding_box()
+    check("the edit button is on the first screen of a phone", spot["y"] + spot["height"] < 740 - 56)
+    snap("pass-edit")
+    page.click(".pass button.edit")
+    page.fill("[name=university]", "KUET")
+    page.click("text=Save changes")
+    page.wait_for_selector(".editprofile [data-for=form]:not(:empty), .pass")
+    check("the university can be corrected too", "(KUET)" in sql("select university from app.profiles where email = 'vol2@x.com'")[0] and page.locator(".pass").count() == 1)
 
     sql("insert into app.volunteers (profile, batch, section, facebook, event) select number, '21', 'A', 'https://facebook.com/x' || number, 4 from app.profiles where email <> 'vol1@x.com'")
     others = sql("select count(*) from app.volunteers")[0] - 1
@@ -1563,9 +1584,32 @@ with sync_playwright() as p:
     snap("vol-pass-wide")
     page.set_viewport_size({"width": 360, "height": 740})
     snap("vol-pass")
+    page.click(".pass button.edit")
+    check("a selected volunteer's ID is locked, with the reason", see("because you are a selected volunteer") and page.locator("[name=studentId]").count() == 0)
+    snap("edit-locked")
+    page.fill("[name=name]", "Tahsin A Karim")
+    page.click("text=Save changes")
+    page.wait_for_selector(".pass")
+    check("the rest can still be changed", "Tahsin A Karim" in page.inner_text(".pass"))
     page.goto(SITE + "#/volunteer")
     page.reload()
     check("and can no longer change the event", see("You are selected") and page.locator("text=Change my answers").count() == 0)
+
+    # Inside another app's browser: say so before Google refuses.
+    for ua, words, android in [("Mozilla/5.0 (Linux; Android 14; SM-A145F; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0;]", "Open this page in Chrome first", True),
+                               ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/22B83 [FBAN/FBIOS;FBAV/490.0;]", "Open this page in Safari first", False)]:
+        page.add_init_script("Object.defineProperty(navigator, 'userAgent', { configurable: true, get: function () { return %r; } })" % ua)
+        page.evaluate("localStorage.removeItem('fake-email'); localStorage.setItem('celenica2-ref', 'ABC50')")
+        page.goto(SITE + "#/volunteer")
+        page.reload()
+        page.click("text=Sign in to apply")
+        check("inside Facebook the sign-in page warns: " + words, see(words) and see("Try Google sign-in here anyway"))
+        if android:
+            href = page.get_attribute(".warnbox a.button", "href")
+            check("the Chrome link keeps the page and the code", href.startswith("intent://") and "?ref=ABC50#/volunteer#Intent;scheme=http;package=com.android.chrome;end" in href)
+        snap("inside-" + ("android" if android else "iphone"))
+    page.add_init_script("Object.defineProperty(navigator, 'userAgent', { configurable: true, get: function () { return 'Mozilla/5.0 Chrome/131.0'; } })")
+    page.evaluate("localStorage.removeItem('celenica2-ref')")
 
     page.goto(SITE + "?demo")
     page.click("#tab-participant")

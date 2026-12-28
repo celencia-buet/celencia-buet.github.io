@@ -58,7 +58,9 @@
     if (!C.isBuetCivil(u)) return [h("h2", null, "Only for BUET Civil students"),
       h("p", null, (/BUET\)?$/.test(u.university) ? "Your student ID is " + u.studentId + ", which is not a BUET Civil Engineering ID like 2104018 or 202104018."
         : "Your profile says you are from " + u.university + ".") + " You can still join the contests with your Celencia ID."),
-      h("p", { class: "hint" }, "Wrong details on your profile? Tell the organisers.")];
+      h("p", null, "Typed it wrong? You can correct it yourself."),
+      C.ui.button("Edit my student ID", function () { C.views.editProfile(app, "#/volunteer"); }),
+      C.views.helpNote(app)];
     if (!v) return [h("p", null, "The form could not load. Reload the page.")];
     return form(app, u, v);
   }

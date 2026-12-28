@@ -19,6 +19,11 @@ var CONFIG = {
   site: {
     department: "Department of Civil Engineering",   // the home page and the footer
     contactEmail: "[contact email]",     // footer: Questions
+    // Who people can message when they are stuck, on every page's footer and next to the forms. The first one is the main one.
+    // To add the page: put { text: "Message the CELENCIA page", url: "https://m.me/<page>" }, above the line below.
+    help: [
+      { text: "Message Rafid on Facebook", url: "https://m.me/rafid.khan.3914207" }
+    ],
     facebookUrl: "",                     // footer: the link to your Facebook page, like https://www.facebook.com/yourpage
     // Sponsors and partners: a name, or { name: "...", logo: "https://.../logo.png", url: "https://..." }. Empty list hides the section.
     sponsors: [],

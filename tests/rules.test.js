@@ -101,12 +101,13 @@ test("saved entries for a removed segment do not crash the reports", () => {
   assert.doesNotThrow(() => s.stats());
 });
 
-test("profile edits: name, phone and T-shirt only, phone stays unique", () => {
+test("profile edits: everything but the email, phone and student ID stay unique", () => {
   const { s, ids: [a] } = setup(2);
   assert.ok(s.updateProfile(a, { name: "New Name", phone: "01710000001", tshirt: "L" }).errors.phone);
-  assert.ok(s.updateProfile(a, { name: "New Name", phone: "01710000000", tshirt: "L", studentId: "9" }).ok);
+  assert.ok(s.updateProfile(a, { name: "New Name", phone: "01710000000", tshirt: "L", studentId: "9", email: "other@x.com" }).ok);
   assert.strictEqual(s.user(a).name, "New Name");
-  assert.strictEqual(s.user(a).studentId, "210000");
+  assert.strictEqual(s.user(a).studentId, "9");
+  assert.notStrictEqual(s.user(a).email, "other@x.com");
 });
 
 test("required contest answers are checked and kept", () => {
@@ -711,4 +712,32 @@ test("a BUET Civil ID can be written with or without the century", () => {
   assert.equal(C.volBatchOf("202304072"), "23");
   assert.equal(C.volBatchOf("2304072"), "23");
   assert.equal(C.volBatchOf("202004072"), "");
+});
+
+test("the student ID locks for selected volunteers and confirmed payments, and the two BUET forms are one ID", () => {
+  const s = C.createStore(copy()), BUET = s.findUniversity("BUET") || "BUET";
+  const a = s.createProfile(person(1, { university: BUET, studentId: "2104018" })).user.id, b = s.createProfile(person(2, { university: BUET, studentId: "2105018" })).user.id;
+  const edit = (id, more) => s.updateProfile(id, Object.assign({ name: s.user(id).name, phone: s.user(id).phone, tshirt: "M" }, more));
+  assert.ok(edit(b, { studentId: "202104018" }).errors.studentId);
+  assert.ok(s.createProfile(person(3, { university: BUET, studentId: "202104018" })).errors.studentId);
+  assert.ok(edit(b, { studentId: "2104019" }).ok && s.volunteer(b));
+  assert.ok(s.applyVolunteer(b, { batch: "21", section: "A", facebook: "facebook.com/x", event: "4" }).ok);
+  assert.ok(edit(b, { studentId: "2105019" }).errors.studentId, "an applicant stays Civil");
+  s.selectVolunteers(4, [b], true);
+  assert.match(edit(b, { studentId: "2104020" }).errors.form, /selected volunteer/);
+  assert.ok(edit(b, { name: "Other Name" }).ok);
+  const r = s.registerSolo(a, "cad", pay("TRX000901"), { software: "AutoCAD" }).reg;
+  assert.ok(edit(a, { studentId: "2104021" }).ok);
+  s.setPaymentStatus(r.id, "verified");
+  assert.match(edit(a, { studentId: "2104022" }).errors.form, /payment is confirmed/);
+});
+
+test("other apps' browsers are recognised", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const box = { Celenica: { ui: {} } };
+  new Function("globalThis", fs.readFileSync(path.join(__dirname, "../js/views/help.js"), "utf8"))(box);
+  const inside = box.Celenica.insideApp;
+  assert.deepEqual(inside("Mozilla/5.0 (Linux; Android 14; wv) Chrome/131 [FB_IAB/FB4A;FBAV/490]"), { name: "Facebook", android: true });
+  assert.deepEqual(inside("Mozilla/5.0 (iPhone) Mobile [FBAN/MessengerForiOS;FBAV/490]"), { name: "Messenger", android: false });
+  assert.equal(inside("Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile Safari/537.36"), null);
 });

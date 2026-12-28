@@ -22,7 +22,8 @@
     var part = C.ui.safe("kit QR", function () { return kitPart(u, kit); });
     return h("div", { class: part ? "pass stub" : "pass" },
       h("div", { class: "slot" }),
-      h("div", { class: "who" }, h("h2", null, u.name), h("p", null, u.university), h("p", null, "Student ID " + u.studentId)),
+      h("div", { class: "who" }, h("h2", null, u.name), h("p", null, u.university), h("p", null, "Student ID " + u.studentId),
+        C.ui.button("Edit profile", function () { C.views.editProfile(app); }, "edit")),
       h("div", { class: "code" }, u.id),
       part,
       h("div", { class: "foot" }, "T-shirt " + u.tshirt + (kit && kit.sizes_locked ? " (size locked)" : "") + ". Give this ID to your team leader."));
@@ -63,6 +64,7 @@
   C.views.dashboard = function (app) {
     var h = C.ui.h, safe = C.ui.safe;
     var u = app.store.user(app.session.me);
+    if (app.session.editing) return safe("edit profile", function () { return C.views.editForm(app, u); });
     var details = safe("profile", function () { return C.views.profilePanel(app, u); });
     var code = safe("ambassador code", function () { return C.views.ambassadorCard(app); });
     return h("div", { class: "passpage" },

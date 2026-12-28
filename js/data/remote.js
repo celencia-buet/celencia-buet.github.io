@@ -233,7 +233,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (27-student-id.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (28-edit-profile.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
@@ -243,7 +243,8 @@
         student_id: d.studentId, tshirt: d.tshirt }, function (code) { return { user: { id: code } }; });
     };
     store.updateProfile = function (id, d) {
-      return change("update_profile", { name: d.name, phone: d.phone, tshirt: d.tshirt });
+      return change("update_profile", { name: d.name, phone: d.phone, tshirt: d.tshirt,
+        university: d.university || null, student_id: d.studentId === undefined ? null : d.studentId });
     };
     // Registering, in two steps (20-payments.sql). The clock on the phone may be wrong, so the database sends the seconds left.
     function entryArgs(seg, d) {
