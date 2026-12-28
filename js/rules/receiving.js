@@ -101,6 +101,7 @@
     }
     function kits() { return state.kits || (state.kits = {}); }
     function paid(id) {
+      if (api.volunteerIds().indexOf(id) >= 0) return "yes";   // a selected volunteer
       var mine = state.regs.filter(function (r) {
         return r.members.some(function (m) { return m.userId === id && m.status === "accepted"; });
       });

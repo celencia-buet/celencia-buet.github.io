@@ -6,7 +6,7 @@
   function headline(app, s) {
     var h = C.ui.h;
     return h("div", { class: "headline people-money" },
-      [[s.confirmed, "people confirmed"], [s.expected, "people expected", "once pending payments clear"],
+      [[s.confirmed, "people confirmed", s.volunteers ? s.volunteers + (s.volunteers === 1 ? " is a volunteer" : " are volunteers") : null], [s.expected, "people expected", "once pending payments clear"],
         [C.ui.money(s.money.verified), "money confirmed"]]
         .map(function (x) { return h("div", null, h("b", null, x[0]), h("span", null, x[1]), x[2] ? h("small", null, x[2]) : null); }));
   }

@@ -35,7 +35,7 @@
     return h("div", { class: "stack" },
       h("section", { class: "sheet" },
         h("div", { class: "sheet-head" }, h("h2", null, "Volunteers"), h("span", { class: "status " + (d.open ? "verified" : "tba") }, d.open ? "Form open" : "Form closed")),
-        h("p", null, count(d.list.length, "applied") + ", " + count(picked(d.list), "selected") + ". Open an event to add its group link and select people."),
+        h("p", null, count(d.list.length, "applied") + ", " + count(picked(d.list), "selected") + ". Open an event to add its group link and select people. Everyone selected gets a kit and a T-shirt."),
         noticeBox(app, d),
         h("div", { class: "row over" },
           C.ui.button(d.open ? "Close the form" : "Open the form", function () { app.run(app.store.openVolunteers(!d.open), d.open ? "Form closed" : "Form opened"); }, d.open ? "quiet small" : ""),

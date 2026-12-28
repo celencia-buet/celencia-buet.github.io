@@ -15,6 +15,8 @@
         if (statuses.indexOf(r.payment.status) < 0 || (segId && r.segmentId !== segId)) return;
         r.members.forEach(function (m) { if (m.status === "accepted") ids.add(m.userId); });
       });
+      // Selected volunteers also get a kit and a T-shirt.
+      if (!segId && statuses.indexOf("verified") >= 0) api.volunteerIds().forEach(function (id) { ids.add(id); });
       return Array.from(ids);
     }
 
@@ -36,7 +38,7 @@
       var money = state.regs.reduce(function (acc, r) {
         acc[r.payment.status] += sent(r); return acc;
       }, { pending: 0, verified: 0, rejected: 0 });
-      return { profiles: state.users.length, expected: expected.length, confirmed: confirmed.length,
+      return { profiles: state.users.length, expected: expected.length, confirmed: confirmed.length, volunteers: api.volunteerIds().length,
                sizes: sizes, segments: segments, money: money };
     };
 
@@ -73,13 +75,19 @@
       }).join("; ");
     }
 
+    // The same, and "Volunteer: Sports" for a selected volunteer.
+    function takesPart(u, entries) {
+      var event = api.volunteerEvent(u.id);
+      return [contestNames(entries), event ? "Volunteer: " + event : ""].filter(Boolean).join("; ");
+    }
+
     // The full file, with every person and every detail.
     api.csv = function () {
       var rows = [["ID", "Name", "Email", "Phone", "University", "Student ID", "T-shirt", "Contests", "Contest details"]];
       state.users.forEach(function (u) {
         var mine = contestsOf(u, STATES.all);
         rows.push([u.id, u.name, u.email, C.text.localPhone(u.phone), u.university, u.studentId, u.tshirt,
-          contestNames(mine), mine.map(api.infoText).filter(Boolean).join("; ")]);
+          takesPart(u, mine), mine.map(api.infoText).filter(Boolean).join("; ")]);
       });
       return api.toCsv(rows);
     };
@@ -143,7 +151,7 @@
         var order = state.users.filter(function (u) { return ids.indexOf(u.id) >= 0; });
         lines = order.map(function (u) {
           var line = person(u.id);
-          line.contests = contestNames(contestsOf(u, statuses));
+          line.contests = takesPart(u, contestsOf(u, statuses));
           return line;
         });
       } else {

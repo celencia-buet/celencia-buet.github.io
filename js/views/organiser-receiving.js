@@ -33,7 +33,7 @@
         h("div", { class: "headline" },
           [[tally.given, "kits received"], [tally.due - tally.given, "remaining"], [tally.desk, "given at the help desk"]]
             .map(function (x) { return h("div", null, h("b", null, x[0]), h("span", null, x[1])); })),
-        h("p", { class: "hint" }, "These count only people with a confirmed payment: " + tally.due + " of " + data.people.length + (data.people.length === 1 ? " person" : " people") + " with a CEL ID."),
+        h("p", { class: "hint" }, "These count only people with a confirmed payment and selected volunteers: " + tally.due + " of " + data.people.length + (data.people.length === 1 ? " person" : " people") + " with a CEL ID."),
         stationCards(function (s) {
           var share = s.due ? Math.min(100, Math.round(s.given * 100 / s.due)) : 0;
           return [h("div", { class: "head" }, h("strong", null, "Station " + s.station), h("span", null, s.given + " / " + s.due)),

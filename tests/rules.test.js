@@ -692,7 +692,13 @@ test("volunteers: only BUET Civil, one event, and the group link once selected",
   assert.ok(!s.selectVolunteers(4, [civil], true).ok && s.selectVolunteers(5, [civil], true).ok);
   assert.equal(s.volunteer(civil).mine.link, "https://facebook.com/groups/x");
   assert.ok(!s.applyVolunteer(civil, good).ok);
+  assert.equal(s.kitData().people.find((p) => p.id === civil).paid, "yes");
+  assert.equal(s.stats().confirmed, 1);
+  assert.equal(s.stats().expected, 1);
+  assert.equal(s.stats().sizes.reduce((n, x) => n + x.confirmed, 0), 1);
+  assert.match(s.toCsv(s.exportList("", "confirmed", ["id", "contests"])), /Volunteer: Paper Tower Challenge/);
   assert.ok(s.selectVolunteers(5, [civil], false).ok);
+  assert.equal(s.stats().confirmed, 0);
   assert.equal(s.volunteer(civil).mine.link, "");
   s.openVolunteers(false);
   assert.ok(!s.applyVolunteer(civil, good).ok);

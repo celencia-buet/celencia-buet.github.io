@@ -23,7 +23,7 @@
 
   C.rules.volunteers = function (ctx) {
     var state = ctx.state, api = ctx.api;
-    var EVENTS = ["Mechanics Mayhem", "Poster Paradox", "AI Datathon", "House of Trusses", "Paper Tower Challenge", "Eco-Concrete", "Draft It!", "Brainy Blitz", "Sports"];
+    var EVENTS = ["Mechanics Mayhem", "Poster Paradox", "ResilAIence: The AI Datathon", "House of Trusses", "Paper Tower Challenge", "Eco-Concrete", "Draft It!", "Brainy Blitz", "Sports"];
 
     // { open, events: [{ id, name, link }], list: [{ userId, batch, section, facebook, event, selected }] }
     function vol() {
@@ -59,6 +59,13 @@
         var u = api.user(v.userId);
         return Object.assign({}, v, { id: u.id, name: u.name, studentId: u.studentId, phone: u.phone, email: u.email });
       }) };
+    };
+    // Selected people. They get a kit and a T-shirt, and count as confirmed. The same on the live site.
+    function selected() { var d = api.volunteerAdmin(); return d ? d.list.filter(function (v) { return v.selected; }) : []; }
+    api.volunteerIds = function () { return selected().map(function (v) { return v.id; }); };
+    api.volunteerEvent = function (id) {
+      var v = selected().find(function (x) { return x.id === id; });
+      return v ? api.volunteerAdmin().events.find(function (e) { return e.id === v.event; }).name : "";
     };
     api.openVolunteers = function (open) { vol().open = !!open; return done(); };
     api.selectVolunteers = function (event, ids, pick) {
