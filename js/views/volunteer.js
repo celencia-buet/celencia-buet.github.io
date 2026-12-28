@@ -1,0 +1,75 @@
+// Volunteers, for the people themselves: the page with the form (#/volunteer, reached from a notice) and the card on My pass.
+(function (C) {
+  "use strict";
+  C.views = C.views || {};
+  var h = C.ui.h;
+
+  function eventName(v) { return (v.events.find(function (e) { return e.id === v.mine.event; }) || { name: "" }).name; }
+
+  // The card on My pass. Nothing for someone who has not applied.
+  C.views.volunteerCard = function (app) {
+    var v = app.session.me ? app.store.volunteer(app.session.me) : null, m = v && v.mine;
+    if (!m) return null;
+    var ready = m.selected && /^https:\/\//.test(m.link || "");
+    return h("section", { class: "volcard" },
+      h("div", { class: "band" }, h("h2", null, "Volunteer"), h("span", { class: "status " + (m.selected ? "verified" : "pending") }, m.selected ? "Selected" : "Applied")),
+      h("div", { class: "ev" },
+        h("div", null, h("b", null, eventName(v)), h("small", null, !m.selected ? "Your group link will show here if you are selected."
+          : ready ? "Join your group. Everything else is shared there." : "You are selected. Your group link will show here soon.")),
+        ready ? h("a", { class: "button", href: m.link, target: "_blank", rel: "noopener" }, "Join the Facebook group") : null));
+  };
+
+  function form(app, u, v) {
+    var a = v.mine || {}, field = C.ui.field;
+    var own = C.volBatches.indexOf(u.studentId.slice(0, 2)) >= 0 ? u.studentId.slice(0, 2) : "";   // from the student ID
+    return [h("p", { class: "hint" }, "Applying as ", h("b", null, u.name), ", " + u.id + ", student ID " + u.studentId),
+      app.form([
+        h("div", { class: "pair" }, field("batch", "Batch", { value: a.batch || own }, C.volBatches), field("section", "Section", a.section ? { value: a.section } : {}, C.volSections)),
+        field("facebook", "Facebook profile link", Object.assign(a.facebook ? { value: a.facebook } : {}, { inputmode: "url", placeholder: "facebook.com/your.name", maxlength: 300 })),
+        h("fieldset", { class: "wants" }, h("legend", null, "Event you are interested in"),
+          h("ol", { class: "volrules" },
+            h("li", null, "If you worked in a Celencia event last year, we highly recommend joining the same event this year."),
+            h("li", null, "If you plan to take part in an event yourself, please avoid choosing it here.")),
+          h("p", { class: "hint" }, "Choose one."),
+          h("div", { class: "opts" }, v.events.map(function (e) {
+            var box = h("input", { type: "radio", name: "event", value: e.id });
+            box.checked = a.event === e.id;
+            return h("label", null, box, h("span", null, e.name));
+          })),
+          h("p", { class: "error", "data-for": "event" }))
+      ], v.mine ? "Save changes" : "Apply", function (d) {
+        return C.then(app.store.applyVolunteer(app.session.me, d), function (res) { if (res.ok) app.session.editingVol = false; return res; });
+      }, v.mine ? "Application changed" : "Your application is in"),
+      v.mine ? C.ui.button("Cancel", function () { app.session.editingVol = false; app.render(); }, "quiet small") : null];
+  }
+
+  function side(app, open) {
+    var s = app.session, u = s.me ? app.store.user(s.me) : null, v = u ? app.store.volunteer(s.me) : null, m = v && v.mine;
+    if (m && !(open && s.editingVol && !m.selected)) return [h("h2", null, m.selected ? "You are selected" : "Your application is in"),
+      h("p", { class: "fine" }, m.selected ? "Your Facebook group is on My pass." : "If you are selected, your Facebook group link will show on My pass."),
+      h("dl", { class: "facts" }, [["Event", eventName(v)], ["Batch", m.batch], ["Section", m.section], ["Facebook", m.facebook.replace(/^https:\/\/(www\.)?/, "")]]
+        .map(function (f) { return [h("dt", null, f[0]), h("dd", null, f[1])]; })),
+      h("div", { class: "row" }, C.ui.button("Open my pass", function () { app.go("#/pass"); }),
+        open && !m.selected ? C.ui.button("Change my answers", function () { s.editingVol = true; app.render(); }, "quiet") : null)];
+    if (!open) return [h("h2", null, "Applications are closed"), h("p", null, "Thank you to everyone who applied.")];
+    if (!u) return [h("h2", null, s.newEmail ? "Make your ID first" : "Sign in first"),
+      h("p", null, (s.newEmail ? "Make" : "Sign in with Google and make") + " your Celencia ID. Choose BUET as your university and type your BUET student ID. Then you come back here."),
+      C.ui.button(s.newEmail ? "Make my ID" : "Sign in to apply", function () { s.next = "#/volunteer"; app.go(s.newEmail ? "#/pass" : "#/signin"); })];
+    if (!C.isBuetCivil(u)) return [h("h2", null, "Only for BUET Civil students"),
+      h("p", null, (/BUET\)?$/.test(u.university) ? "Your student ID is " + u.studentId + ", which is not a BUET Civil Engineering ID like 2104018."
+        : "Your profile says you are from " + u.university + ".") + " You can still join the contests with your Celencia ID."),
+      h("p", { class: "hint" }, "Wrong details on your profile? Tell the organisers.")];
+    if (!v) return [h("p", null, "The form could not load. Reload the page.")];
+    return form(app, u, v);
+  }
+
+  // Screen: #/volunteer
+  C.views.volunteer = function (app) {
+    var open = app.store.volunteersOpen();
+    return h("div", { class: "stack page" },
+      h("div", null, C.ui.button("All notices", function () { app.back("#/notices"); }, "quiet small")),
+      h("section", { class: "sheet callform" },
+        h("div", { class: "sheet-head" }, h("h1", null, "Volunteers wanted"), h("span", { class: "status " + (open ? "verified" : "tba") }, open ? "Open" : "Closed")),
+        C.ui.safe("volunteer form", function () { return h("div", null, side(app, open)); })));
+  };
+})(globalThis.Celenica = globalThis.Celenica || {});

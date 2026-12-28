@@ -1,4 +1,4 @@
-// Organiser, "People": everyone with an ID, and pairs that may be the same person.
+// Organiser, "People": everyone with an ID, and pairs that may be the same person. The volunteers are in volunteers-admin.js.
 (function (C) {
   "use strict";
   C.views = C.views || {};
@@ -47,7 +47,10 @@
   }
 
   C.views.organiserPeople = function (app) {
-    return C.ui.h("div", { class: "stack" },
+    var vol = app.session.sub.indexOf("volunteers") === 0;
+    var parts = C.ui.chips([["", "Participants"], ["volunteers", "Volunteers"]], vol ? "volunteers" : "", function (v) { app.tab("people", v); });
+    if (vol) return C.ui.h("div", { class: "stack" }, parts, C.ui.safe("volunteers", function () { return C.views.volunteersAdmin(app); }));
+    return C.ui.h("div", { class: "stack" }, parts,
       C.ui.safe("participants", function () { return everyone(app); }),
       C.ui.safe("duplicates", function () { return duplicates(app); }));
   };

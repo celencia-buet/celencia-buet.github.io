@@ -21,6 +21,7 @@
       return { id: n.id, heading: n.heading || n.text || "", body: n.body || "", important: !!n.important, madeAt: n.made_at };
     });
     config.call = info.call ? { opens: info.call.opens, closes: info.call.closes, published: !!info.call.published, page: info.call.page || {} } : null;
+    config.volunteersOpen = !!s.volunteers_open;   // 25-volunteers.sql
     config.segments = info.contests.map(function (c) {
       return { id: c.id, name: c.name, type: c.type, fee: c.fee, maxMembers: c.max_members, minMembers: c.min_members,
                open: c.open, seats: c.seat_limit, seatsTaken: c.seats_taken == null ? null : c.seats_taken, date: c.date_text, venue: c.venue, about: c.about, rules: c.rules, fields: c.fields,
@@ -147,7 +148,13 @@
         var kit = call("my_kit").catch(function () { return null; });   // missing before 14-receiving.sql
         var fresh = call("public_info").catch(function () { return null; });   // seats left, closing time
         var mine = config.call ? call("my_call").catch(function () { return null; }) : Promise.resolve(null);
-        return Promise.all([call("my_page"), kit, fresh, mine]).then(function (r) {
+        var page = call("my_page");
+        // Only BUET people can be volunteers, so only they are asked about. Missing before 25-volunteers.sql.
+        var vol = page.then(function (d) {
+          return d.profile && /\(BUET\)$/.test(d.profile.university) ? call("my_volunteer").catch(function () { return null; }) : null;
+        });
+        return Promise.all([page, kit, fresh, mine, vol]).then(function (r) {
+          state.myVol = r[4];
           if (r[2]) C.applyServerConfig(config, r[2]);
           state.myKit = r[1];
           state.myCall = r[3];
@@ -167,7 +174,9 @@
         var numbers = call("admin_numbers").catch(function () { return null; });   // missing before 20-payments.sql
         var files = call("admin_files").catch(function () { return null; });   // missing before 23-files.sql
         var final = call("admin_final_day").catch(function () { return ""; });   // missing before 24-deadlines.sql
-        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms, numbers, files, final]).then(function (r) {
+        var vols = call("admin_volunteers").catch(function () { return null; });   // missing before 25-volunteers.sql
+        return Promise.all([call("admin_data"), call("list_staff"), queue, ambassadors, info, backup, kits, errors, applied, forms, numbers, files, final, vols]).then(function (r) {
+          state.volAdmin = r[13] && volunteers(r[13]);
           state.finalDay = r[12] || "";
           state.noNumbers = !r[10];
           state.discount = r[10] ? r[10].discount : 0;
@@ -224,7 +233,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (24-deadlines.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (25-volunteers.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
@@ -425,6 +434,24 @@
     store.setForm = function (key, url) {
       return key === "call" ? change("admin_set_call", { changes: { form_url: url } }) : change("admin_set_form", { contest: key, form_url: url });
     };
+
+    // Volunteers (25-volunteers.sql). Every change by the admin answers with the fresh lists, so nothing else is loaded again.
+    function volunteers(d) {
+      return { open: d.open, events: d.events, list: d.list.map(function (v) { return Object.assign({}, v, { studentId: v.student_id }); }) };
+    }
+    function changeVolunteers(name, args) {
+      return call(name, args).then(function (d) { state.volAdmin = volunteers(d); config.volunteersOpen = d.open; return C.result.ok(); }, missing);
+    }
+    store.volunteersOpen = function () { return !!config.volunteersOpen; };
+    store.volunteer = function () { return state.myVol || null; };
+    store.applyVolunteer = function (me, d) {
+      var problems = C.volProblems(d);
+      return Object.keys(problems).length ? C.result.fields(problems) : change("apply_volunteer", { answers: C.volAnswers(d) });
+    };
+    store.volunteerAdmin = function () { return state.volAdmin || null; };
+    store.openVolunteers = function (open) { return changeVolunteers("admin_open_volunteers", { is_open: open }); };
+    store.selectVolunteers = function (event, ids, pick) { return changeVolunteers("admin_select_volunteers", { event: event, people: ids, pick: pick }); };
+    store.setGroup = function (event, link) { return changeVolunteers("admin_set_group", { event: event, link: link || "" }); };
 
     store.ambassadorFor = function () { return state.myAmbassador || null; };
     // The counters are worked out from the loaded entries, so they follow a payment check at once.

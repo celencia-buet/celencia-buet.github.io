@@ -15,18 +15,19 @@
     manage: null,    // organiser fixing something: { type: "entry" | "person", id }
     tab: "home",     // organiser section
     next: null,      // where to go after signing in, if not to the pass
-    sub: ""          // what is open inside a section: a part of "Settings", or a contest ("<id>" or "<id>/day" or "<id>/form")
+    sub: ""          // what is open inside a section: a part of "Settings", "volunteers" or "volunteers/<event>" in People, or a contest ("<id>" or "<id>/day" or "<id>/form")
   };
   // Every screen has an address, so the phone's back button works:
-  // #/  #/contests  #/ambassador (the call)  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/contests/<id>/<part>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
+  // #/  #/contests  #/ambassador (the call)  #/volunteer (the form)  #/schedule  #/notices  #/signin  #/pass  #/receive (the scan screen)  #/contest/<id>  #/organiser  #/organiser/<section>  #/organiser/contests/<id>/<part>  #/organiser/more/<part>  #/manage/entry/<n>  #/manage/person/<id>
   // Truss contest: #/truss/desk  #/truss/station  #/board (the big screen, open to anyone)
   function readAddress() {
     var hash = location.hash;
     var contest = hash.match(/^#\/contest\/(.+)$/);
     var manage = hash.match(/^#\/manage\/(entry|person)\/(.+)$/);
     var tab = hash.match(/^#\/organiser\/(pay|people|contests|receive|codes|more)$/);
-    var page = hash.match(/^#\/(contests|ambassador|schedule|notices|signin|pass)$/);
+    var page = hash.match(/^#\/(contests|ambassador|volunteer|schedule|notices|signin|pass)$/);
     var part = hash.match(/^#\/organiser\/(more)\/(lists|universities|drive|access|teams|history|errors|notices|deadlines)$/) ||
+      hash.match(/^#\/organiser\/(people)\/(volunteers(?:\/\d+)?)$/) ||
       hash.match(/^#\/organiser\/(contests)\/([A-Za-z0-9_-]+(?:\/(?:day|form|edit|numbers))?)$/);
     // Two sections that moved: the truss queues are inside their contest, notices are in Settings.
     if (hash === "#/organiser/truss") part = [hash, "contests", "@queue/day"];
@@ -39,7 +40,7 @@
     session.page = contest ? "contest" : page ? page[1] : "home";
     session.contest = contest ? decodeURIComponent(contest[1]) : null;
     session.manage = manage ? { type: manage[1], id: decodeURIComponent(manage[2]) } : null;
-    session.editing = session.editingAnswers = session.editingCall = false;
+    session.editing = session.editingAnswers = session.editingCall = session.editingVol = false;
     if (!/^(signin|pass)$/.test(session.page)) session.next = null;
   }
   // Truss roles have one screen each. The header button takes them there.
@@ -258,7 +259,7 @@
       var fresh = "";   // just back from Google: where to go
       try { fresh = sessionStorage.getItem("celencia-after-signin") || ""; sessionStorage.removeItem("celencia-after-signin"); } catch (e) { /* storage blocked */ }
       if (fresh && app.store.email && session.view === "participant" && session.page === "home") {
-        try { history.replaceState({ inApp: false }, "", fresh === "#/ambassador" ? fresh : "#/pass"); } catch (e) { /* address not updated */ }
+        try { history.replaceState({ inApp: false }, "", /^#\/(ambassador|volunteer)$/.test(fresh) ? fresh : "#/pass"); } catch (e) { /* address not updated */ }
         readAddress();
       }
       listen();

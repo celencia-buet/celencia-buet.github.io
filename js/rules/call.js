@@ -29,6 +29,7 @@
       : /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)*linkedin\.com\/[^\s"<>]+)$/i);
     return m && String(url).length <= 300 ? "https://" + m[1] : "";
   }
+  C.socialLink = social;   // the volunteer form uses it too
   // Clubs name their posts differently, so these two write theirs out.
   function hasPost(role) { return role === "Executive" || role === "Top post"; }
   C.callHasPost = hasPost;

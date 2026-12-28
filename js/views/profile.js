@@ -30,13 +30,17 @@
         field("tshirt", "T-shirt size", null, app.config.tshirtSizes),
         C.ui.privacyNote()
       ], "Get my Celencia ID", function (d) {
+        var next = app.session.next;   // someone who came to apply goes back there with the new ID
         d.email = app.session.newEmail;
         if (manual) d.university = d.otherUni;
         else if (d.university && !app.store.findUniversity(d.university))
           return C.result.fields({ university: "Pick it from the list, or choose Not listed." });
         return C.then(app.store.createProfile(d), function (res) {
           if (manual && res.errors && res.errors.university) res.errors.otherUni = res.errors.university;
-          if (res.ok) { app.session.me = res.user.id; app.session.newEmail = null; }
+          if (res.ok) {
+            app.session.me = res.user.id; app.session.newEmail = null;
+            if (next) setTimeout(function () { app.go(next, true); });
+          }
           else if (res.errors.email) res.errors.form = res.errors.email;
           return res;
         });

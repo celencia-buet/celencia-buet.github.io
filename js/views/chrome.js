@@ -79,7 +79,7 @@
   C.views.chrome = function (app) {
     var s = app.session, organising = s.view === "organiser";
     if (/^(receive|desk|station|board)$/.test(s.view)) return;   // those pages hide the header and footer
-    var here = organising ? null : s.page === "contest" || s.page === "ambassador" ? "contests" : s.page;
+    var here = organising ? null : s.page === "contest" || s.page === "ambassador" ? "contests" : s.page === "volunteer" ? "notices" : s.page;
     var waiting = false;
     try { waiting = C.views.todo(app).length > 0; }
     catch (e) { console.error(e); }   // a missing dot must not take the menu with it

@@ -10,7 +10,7 @@
       config: config, state: state, api: { state: state },
       changed: function () { if (onChange) onChange(state); }
     };
-    ["queries", "universities", "profiles", "deadlines", "contestInfo", "ambassadors", "call", "payments", "checkout", "contestEdit", "files", "solo", "teams", "organiser", "notices", "reports", "receiving", "truss"].forEach(function (name) {
+    ["queries", "universities", "profiles", "deadlines", "contestInfo", "ambassadors", "call", "payments", "checkout", "contestEdit", "files", "solo", "teams", "organiser", "notices", "reports", "receiving", "truss", "volunteers"].forEach(function (name) {
       C.rules[name](ctx);
     });
     return ctx.api;

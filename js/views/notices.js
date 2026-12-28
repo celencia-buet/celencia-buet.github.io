@@ -4,6 +4,15 @@
   "use strict";
   C.views = C.views || {};
 
+  // A full address of a page of this site, and back: "https://.../#/volunteer" gives "#/volunteer".
+  var HOME = "https://celencia-buet.github.io/";
+  function here() { return /^http/.test(location.protocol) ? location.href.split(/[?#]/)[0] : HOME; }
+  C.siteLink = function (hash) { return here() + hash; };
+  C.pageOfLink = function (href) {
+    var base = [here(), HOME].filter(function (b) { return href.indexOf(b + "#/") === 0; })[0];
+    return base ? href.slice(base.length) : null;
+  };
+
   C.views.noticeDate = function (n) {
     return new Date(n.madeAt).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", year: "numeric" });
   };
@@ -12,6 +21,8 @@
   C.views.noticeBody = function (text) {
     var h = C.ui.h;
     return h("div", { class: "nbody" }, C.text.links(text).map(function (p) {
+      var inside = p.href && C.pageOfLink(p.href);   // a page of this site: a button when it has its own words
+      if (inside) return h("a", { href: inside, class: p.text !== p.href ? "button" : null }, p.text);
       return p.href ? h("a", { href: p.href, target: "_blank", rel: "noopener noreferrer" }, p.text) : p.text;
     }));
   };

@@ -158,6 +158,15 @@
           ["year", "department", "facebook", "linkedin", "whatsapp", "role", "post", "club", "before", "before_text", "reach", "why"]) });
         put(x);
       },
+      volunteers: function (r) {
+        var v = r.new || r.old, picked = r.old && r.new && r.old.selected !== r.new.selected;
+        put({ what: !r.old ? "Applied as a volunteer" : !r.new ? "Volunteer application removed" : picked ? (r.new.selected ? "Selected as a volunteer" : "No longer selected as a volunteer") : "Volunteer application changed",
+          tone: picked ? (r.new.selected ? "yes" : "no") : undefined, about: name(v.profile), person: v.profile, diff: r.old && r.new ? diff(r.old, r.new, ["batch", "section", "facebook"]) : [] });
+      },
+      vol_events: function (r) {
+        var e = r.new || r.old;
+        put({ what: "Volunteer group link changed", about: e.name, diff: r.old && r.new ? diff(r.old, r.new, ["link"]) : [] });
+      },
       call_setup: function (r) {
         put({ what: r.old && r.new && !r.old.published_at && r.new.published_at ? "Published the ambassador results" : "Ambassador call changed", about: "",
           diff: r.old && r.new ? diff(r.old, r.new, ["opens_at", "closes_at", "form_url", "page"]) : [] });

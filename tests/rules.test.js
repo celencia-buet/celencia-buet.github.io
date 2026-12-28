@@ -676,3 +676,24 @@ test("deadlines: whoever was paying has one more hour, and the dates keep their 
   assert.ok(s.saveContest("quiz", typed(seg, { closes: "" }), false).errors.closes);
   assert.ok(s.saveContest("quiz", typed(seg, { closes: "2027-01-26" }), false).ok && seg.closes === "2027-01-26");
 });
+
+test("volunteers: only BUET Civil, one event, and the group link once selected", () => {
+  const s = C.createStore(copy());
+  const civil = s.createProfile(person(1, { studentId: "2104018" })).user.id, other = s.createProfile(person(2, { studentId: "2105018" })).user.id;
+  const ruet = s.createProfile(person(3, { university: "RUET", studentId: "2104018" })).user.id;
+  assert.ok(s.volunteer(civil) && !s.volunteer(other) && !s.volunteer(ruet));
+  const good = { batch: "21", section: "A", facebook: "facebook.com/x", event: "4" };
+  assert.deepEqual(Object.keys(s.applyVolunteer(civil, {}).errors), ["batch", "section", "facebook", "event"]);
+  assert.ok(s.applyVolunteer(civil, Object.assign({}, good, { event: "99" })).errors.event);
+  assert.ok(!s.applyVolunteer(other, good).ok && !s.applyVolunteer(ruet, good).ok);
+  assert.ok(s.applyVolunteer(civil, good).ok && s.applyVolunteer(civil, Object.assign({}, good, { event: "5" })).ok);
+  assert.ok(s.setGroup(5, "https://evil.com/x").errors.link && s.setGroup(5, "facebook.com/groups/x").ok);
+  assert.equal(s.volunteer(civil).mine.link, "");
+  assert.ok(!s.selectVolunteers(4, [civil], true).ok && s.selectVolunteers(5, [civil], true).ok);
+  assert.equal(s.volunteer(civil).mine.link, "https://facebook.com/groups/x");
+  assert.ok(!s.applyVolunteer(civil, good).ok);
+  assert.ok(s.selectVolunteers(5, [civil], false).ok);
+  assert.equal(s.volunteer(civil).mine.link, "");
+  s.openVolunteers(false);
+  assert.ok(!s.applyVolunteer(civil, good).ok);
+});
