@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql", "database/27-student-id.sql", "database/28-edit-profile.sql", "database/29-volunteer-managers.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql", "database/27-student-id.sql", "database/28-edit-profile.sql", "database/29-volunteer-managers.sql", "database/30-messenger-groups.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -1168,7 +1168,7 @@ with sync_playwright() as p:
         c.execute("truncate app.volunteers, app.files, app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
         c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
         c.execute("delete from app.notices")
-    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql"), "-f", str(ROOT / "database/27-student-id.sql"), "-f", str(ROOT / "database/28-edit-profile.sql"), "-f", str(ROOT / "database/29-volunteer-managers.sql")], check=True, capture_output=True)
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql"), "-f", str(ROOT / "database/27-student-id.sql"), "-f", str(ROOT / "database/28-edit-profile.sql"), "-f", str(ROOT / "database/29-volunteer-managers.sql"), "-f", str(ROOT / "database/30-messenger-groups.sql")], check=True, capture_output=True)
     sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
     page.evaluate("localStorage.clear()")
     page.set_viewport_size({"width": 360, "height": 740})
@@ -1551,16 +1551,16 @@ with sync_playwright() as p:
     check("an event has its own address", page.evaluate("location.hash") == "#/organiser/people/volunteers/4")
     page.fill("[name=link]", "https://evil.com/x")
     page.click("text=Save link")
-    check("only a Facebook link is taken", see("Paste the link to the Facebook group"))
+    check("only a group link is taken", see("Paste the invite link of the Messenger group"))
     page.select_option("[name=vol_batch]", "23")
     check("the batch narrows the list", page.locator("[data-volunteer]").count() == 1)
     page.click("[data-volunteer] [aria-pressed=false]")
     page.wait_for_selector("[data-volunteer] [aria-pressed=true]")
     check("selecting does not lose what is being typed", page.input_value("[name=link]") == "https://evil.com/x" and sql("select count(*) from app.volunteers where selected")[0] == 1)
-    page.fill("[name=link]", "https://www.facebook.com/groups/trusses")
+    page.fill("[name=link]", "https://m.me/j/trusses-x/?send_source=gc%3Acopy_invite_link_c")
     page.click("text=Save link")
     page.wait_for_function("() => document.querySelector('#toast').textContent.includes('saved')")
-    check("a group link is saved", sql("select link from app.vol_events where id = 4")[0] == "https://www.facebook.com/groups/trusses")
+    check("a group link is saved", sql("select link from app.vol_events where id = 4")[0] == "https://m.me/j/trusses-x/?send_source=gc%3Acopy_invite_link_c")
     page.select_option("[name=vol_batch]", "")
     snap("vol-event")
     if others > 1:
@@ -1583,7 +1583,8 @@ with sync_playwright() as p:
     check("history says it in words", "elected as a volunteer" in said and "Volunteer group link changed" in said)
     switch("vol1@x.com")
     page.wait_for_selector(".volcard a")
-    check("a selected volunteer gets the group link on the pass", page.get_attribute(".volcard a", "href") == "https://www.facebook.com/groups/trusses")
+    check("the button says Messenger", see("Join the Messenger group"))
+    check("a selected volunteer gets the group link on the pass", page.get_attribute(".volcard a", "href") == "https://m.me/j/trusses-x/?send_source=gc%3Acopy_invite_link_c")
     snap("vol-pass-wide")
     page.set_viewport_size({"width": 360, "height": 740})
     snap("vol-pass")
@@ -1646,7 +1647,7 @@ with sync_playwright() as p:
     sql("update app.staff set contests = '{5}' where email = 'lead@x.com'")
     page.goto(SITE + "#/organiser")
     page.reload()
-    page.wait_for_selector("text=Facebook group >> nth=0")
+    page.wait_for_selector("text=Messenger group >> nth=0")
     check("with one event it opens at once", see("Paper Tower Challenge") and page.locator("text=All events").count() == 0)
 
     # Inside another app's browser: say so before Google refuses.

@@ -1,4 +1,4 @@
-// Organiser, "People", Volunteers: opening the form, the notice, and a page for each event with its Facebook group and its people.
+// Organiser, "People", Volunteers: opening the form, the notice, and a page for each event with its Messenger group and its people.
 // A volunteer manager gets the same, for their own events only, without the form and the notice (volunteerManager at the end).
 // Addresses: #/organiser/people/volunteers, and .../volunteers/<event number>.
 (function (C) {
@@ -91,9 +91,9 @@
     draw();
     return h("div", { class: "stack" },
       h("div", { class: "volhead" }, alone ? null : C.ui.button("All events", function () { app.tab("people", "volunteers"); }, "quiet small"), h("h1", { class: "page-title" }, e.name)),
-      h("section", { class: "sheet formbox" }, h("h2", null, "Facebook group"),
-        h("p", { class: "hint" }, "Only the selected volunteers of this event see it, on My pass. You can add or change it any time."),
-        app.form([C.ui.field("link", "Group link", { value: e.link || null, inputmode: "url", placeholder: "https://www.facebook.com/groups/...", autocomplete: "off", maxlength: 300 })],
+      h("section", { class: "sheet formbox" }, h("h2", null, "Messenger group"),
+        h("p", { class: "hint" }, "Only the selected volunteers of this event see it, on My pass. You can add or change it any time. Paste the group's invite link from Messenger."),
+        app.form([C.ui.field("link", "Group link", { value: e.link || null, inputmode: "url", placeholder: "https://m.me/j/...", autocomplete: "off", maxlength: 300 })],
           "Save link", function (x) { return store.setGroup(e.id, x.link); }, "Group link saved")),
       people);
   }

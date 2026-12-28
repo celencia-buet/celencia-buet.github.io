@@ -22,6 +22,13 @@
     return e;
   };
 
+  // The group of an event: a Messenger invite link, or a Facebook group. The clean address, or null.
+  // The database checks the same (30-messenger-groups.sql).
+  C.groupLink = function (typed) {
+    var s = String(typed || "").trim(), m = s.length <= 300 && s.match(/^(?:https?:\/\/)?((?:m\.me\/j\/|(?:www\.)?messenger\.com\/)[^\s"<>]+)$/i);
+    return m ? "https://" + m[1] : C.socialLink(s, "facebook") || null;
+  };
+
   C.rules.volunteers = function (ctx) {
     var state = ctx.state, api = ctx.api;
     var EVENTS = ["Mechanics Mayhem", "Poster Paradox", "ResilAIence: The AI Datathon", "House of Trusses", "Paper Tower Challenge", "Eco-Concrete", "Draft It!", "Brainy Blitz", "Sports"];
@@ -76,8 +83,8 @@
       return done();
     };
     api.setGroup = function (event, link) {
-      var typed = String(link || "").trim(), url = typed && C.socialLink(typed, "facebook");
-      if (typed && !url) return C.result.fields({ link: "Paste the link to the Facebook group." });
+      var typed = String(link || "").trim(), url = typed && C.groupLink(typed);
+      if (typed && !url) return C.result.fields({ link: "Paste the invite link of the Messenger group, like https://m.me/j/..." });
       find(event).link = url;
       return done();
     };

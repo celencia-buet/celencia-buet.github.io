@@ -20,7 +20,7 @@
       h("div", { class: "ev" },
         h("div", null, h("b", null, eventName(v)), h("small", null, !m.selected ? "Your group link will show here if you are selected."
           : ready ? "Join your group. Everything else is shared there." : "You are selected. Your group link will show here soon.")),
-        ready ? h("a", { class: "button", href: m.link, target: "_blank", rel: "noopener" }, "Join the Facebook group") : null),
+        ready ? h("a", { class: "button", href: m.link, target: "_blank", rel: "noopener" }, /^https:\/\/[^/]*(facebook|fb)\./i.test(m.link) ? "Join the Facebook group" : "Join the Messenger group") : null),
       warnBox(warning(app, eventName(v))));
   };
 
@@ -53,7 +53,7 @@
   function side(app, open) {
     var s = app.session, u = s.me ? app.store.user(s.me) : null, v = u ? app.store.volunteer(s.me) : null, m = v && v.mine;
     if (m && !(open && s.editingVol && !m.selected)) return [h("h2", null, m.selected ? "You are selected" : "Your application is in"),
-      h("p", { class: "fine" }, m.selected ? "Your Facebook group is on My pass." : "If you are selected, your Facebook group link will show on My pass."),
+      h("p", { class: "fine" }, m.selected ? "Your group is on My pass." : "If you are selected, your Messenger group link will show on My pass."),
       h("dl", { class: "facts" }, [["Event", eventName(v)], ["Batch", m.batch], ["Section", m.section], ["Facebook", m.facebook.replace(/^https:\/\/(www\.)?/, "")]]
         .map(function (f) { return [h("dt", null, f[0]), h("dd", null, f[1])]; })),
       warnBox(warning(app, eventName(v))),
