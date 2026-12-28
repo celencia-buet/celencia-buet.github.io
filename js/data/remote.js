@@ -95,7 +95,7 @@
     var state = C.emptyState();
     var store = C.createStore(config, state);   // the read functions: lookups, stats, duplicates, CSV
     var view = "participant";
-    store.role = null;     // "admin", "payments", "volunteer", "helpdesk", "truss_desk", "truss_station" or null
+    store.role = null;     // "admin", "payments", "volunteer", "helpdesk", "truss_desk", "truss_station", "vol_manager" or null
     store.email = null;    // signed-in Google address
     store.queue = [];      // payments, for a payment checker
     store.staff = [];      // organisers, for the admin
@@ -203,6 +203,7 @@
           return null;
         });
       }
+      if (store.role === "vol_manager") return call("admin_volunteers").then(function (d) { state.volAdmin = volunteers(d); return null; });
       if (store.role === "payments") return call("payment_queue").then(function (q) { store.queue = q; return null; });
       return Promise.resolve(null);
     };
@@ -233,7 +234,7 @@
     // A function that is not there yet means the newest database file has not been run.
     function missing(error) {
       if (error.code === "PGRST202" || error.code === "42883")
-        return C.result.message("Run the newest file in the database folder (28-edit-profile.sql) in Supabase first.");
+        return C.result.message("Run the newest file in the database folder (29-volunteer-managers.sql) in Supabase first.");
       return failure(error);
     }
     function paymentArgs(d) { var p = C.readPayment(d); return { method: p.method, sender: p.sender, trx_id: p.trxId, paid_to: p.to }; }
@@ -367,7 +368,7 @@
     };
     store.removeNotice = function (id) { return change("admin_remove_notice", { notice: id }); };
     store.addStaff = function (email, role, contests) {
-      return change("add_staff", Object.assign({ email: email, role: role }, role === "payments" ? { contests: contests || [] } : {}));
+      return change("add_staff", Object.assign({ email: email, role: role }, /^(payments|vol_manager)$/.test(role) ? { contests: contests || [] } : {}));
     };
     store.removeStaff = function (email) { return change("remove_staff", { email: email }); };
 

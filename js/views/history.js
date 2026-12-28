@@ -8,7 +8,7 @@
   var zone = { timeZone: "Asia/Dhaka" };
   var STATUS = { pending: "being checked", verified: "confirmed", rejected: "rejected" };
   var ROLES = { admin: "admin", payments: "payment checker", volunteer: "station volunteer", helpdesk: "help desk",
-    truss_desk: "truss desk", truss_station: "test station" };
+    truss_desk: "truss desk", truss_station: "test station", vol_manager: "volunteer manager" };
   var LABELS = { name: "Full name", email: "Email", phone: "Mobile number", university: "University", student_id: "Student ID", tshirt: "T-shirt size",
     team_name: "Team name", pay_method: "Paid with", pay_sender: "Number paid from", pay_trx: "Transaction ID", pay_amount: "Amount",
     ref_code: "Code", token_limit: "Places", active: "Switched on", fee: "Fee", seat_limit: "Seat limit", min_members: "Smallest team", max_members: "Largest team",

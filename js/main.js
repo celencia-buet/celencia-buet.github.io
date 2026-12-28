@@ -45,7 +45,8 @@
   }
   // Truss roles have one screen each. The header button takes them there.
   // The top button names the person's job. "Organiser" is kept free for a future look-only role.
-  var BUTTON = { admin: "Admin", payments: "Payments", volunteer: "Receiving", helpdesk: "Help desk", truss_desk: "Truss desk", truss_station: "Testing" };
+  var BUTTON = { admin: "Admin", payments: "Payments", volunteer: "Receiving", helpdesk: "Help desk", truss_desk: "Truss desk", truss_station: "Testing",
+    vol_manager: "Volunteers" };
   var TRUSS_HOME = { truss_desk: "#/truss/desk", truss_station: "#/truss/station" };
   var live = !!(CONFIG.server && CONFIG.server.url) && /^https?:$/.test(location.protocol) &&
     !/[?&]demo\b/.test(location.search);
@@ -74,6 +75,7 @@
       if (!app.store.email) name = "signIn";
       else if (!role) name = "noAccess";
       else if (role === "payments") name = "checker";
+      else if (role === "vol_manager") name = "volunteerManager";
       else if (scans) name = "receive";
       else if (TRUSS_HOME[role]) name = SCREEN[role === "truss_desk" ? "desk" : "station"];
     }

@@ -3,7 +3,7 @@
 (function (C) {
   "use strict";
   C.views = C.views || {};
-  var ROLES = { admin: "Admin", payments: "Payment checker", volunteer: "Station volunteer", helpdesk: "Help desk", truss_desk: "Truss desk", truss_station: "Test station" };
+  var ROLES = { admin: "Admin", payments: "Payment checker", volunteer: "Station volunteer", helpdesk: "Help desk", truss_desk: "Truss desk", truss_station: "Test station", vol_manager: "Volunteer manager" };
 
   function word(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function who(hit) {

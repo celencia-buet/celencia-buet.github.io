@@ -67,10 +67,12 @@
   // On a phone it takes the header's place, with the short name, to leave room for the work (organiser.css).
   function band(app, organising) {
     var h = C.ui.h, el = document.getElementById("orgband");
-    var checker = app.live && app.store.role === "payments";
+    // short, long, and who else sees it
+    var say = { payments: ["Payments", "Payment checking.", " Only the admin and payment checkers see this."],
+      vol_manager: ["Volunteers", "Volunteers.", " Only the admin and volunteer managers see this."] }[app.live && app.store.role] || ["Admin", "Admin panel.", " Only the admin sees this."];
     el.replaceChildren.apply(el, organising ? [h("div", { class: "in" },
-      h("strong", { class: "short" }, checker ? "Payments" : "Admin"),
-      h("span", { class: "long" }, h("strong", null, checker ? "Payment checking." : "Admin panel."), checker ? " Only the admin and payment checkers see this." : " Only the admin sees this."),
+      h("strong", { class: "short" }, say[0]),
+      h("span", { class: "long" }, h("strong", null, say[1]), say[2]),
       h("span", { class: "row" },
         C.ui.button("View the site", function () { app.go("#/"); }, "quiet small"),
         app.live ? C.ui.button("Sign out", app.signOut, "quiet small") : null))] : []);

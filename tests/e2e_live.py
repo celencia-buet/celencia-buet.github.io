@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql", "database/27-student-id.sql", "database/28-edit-profile.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql", "database/27-student-id.sql", "database/28-edit-profile.sql", "database/29-volunteer-managers.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -1168,7 +1168,7 @@ with sync_playwright() as p:
         c.execute("truncate app.volunteers, app.files, app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
         c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
         c.execute("delete from app.notices")
-    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql"), "-f", str(ROOT / "database/27-student-id.sql"), "-f", str(ROOT / "database/28-edit-profile.sql")], check=True, capture_output=True)
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql"), "-f", str(ROOT / "database/27-student-id.sql"), "-f", str(ROOT / "database/28-edit-profile.sql"), "-f", str(ROOT / "database/29-volunteer-managers.sql")], check=True, capture_output=True)
     sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
     page.evaluate("localStorage.clear()")
     page.set_viewport_size({"width": 360, "height": 740})
@@ -1597,6 +1597,57 @@ with sync_playwright() as p:
     page.goto(SITE + "#/volunteer")
     page.reload()
     check("and can no longer change the event", see("You are selected") and page.locator("text=Change my answers").count() == 0)
+
+    # A volunteer manager: only their events, only the volunteers.
+    sql("update app.volunteers set selected = false where profile <> (select number from app.profiles where email = 'vol1@x.com')")
+    sql("update app.volunteers set event = 9 where profile = (select max(profile) from app.volunteers where not selected)")
+    switch("admin@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    page.goto(SITE + "#/organiser/more/access")
+    page.reload()
+    page.click("text=Add a person")
+    page.fill("[name=email]", "lead@x.com")
+    page.select_option("[name=role]", "vol_manager")
+    check("a manager's boxes are the events", page.locator("[data-event]:visible").count() == 9 and page.locator("[data-contest]:visible").count() == 0)
+    page.click("text=Give access")
+    check("a manager needs an event", see("Choose at least one event"))
+    page.check("input[data-event='4']"); page.check("input[data-event='5']")
+    snap("manager-add")
+    page.click("text=Give access")
+    check("the manager is added with their events", see("Volunteer manager: House of Trusses, Paper Tower Challenge"))
+    switch("lead@x.com")
+    page.wait_for_selector("#tab-organiser:visible")
+    check("the button names the job", page.inner_text("#tab-organiser") == "Volunteers")
+    page.click("#tab-organiser")
+    page.wait_for_selector("button.crow")
+    text = page.inner_text("body")
+    check("a manager sees two events and nothing of the admin", page.locator("button.crow").count() == 2 and page.locator("nav.tabs").count() == 0 and not any(w in text for w in ["Close the form", "notice is", "Download", "Payments", "Settings"]))
+    snap("manager-home")
+    page.click("button.crow[data-event='4']")
+    page.wait_for_selector("[data-volunteer]")
+    check("no email addresses", "@x.com" not in page.inner_text("#app"))
+    before = sql("select count(*) from app.volunteers where selected")[0]
+    page.click("[data-volunteer] [aria-pressed=false] >> nth=0")
+    page.wait_for_function("() => document.querySelector('#toast').textContent.includes('selected')")
+    check("a manager can select", sql("select count(*) from app.volunteers where selected")[0] == before + 1)
+    snap("manager-event")
+    page.reload()
+    page.wait_for_selector("[data-volunteer]")
+    check("reloading stays on the event", page.evaluate("location.hash") == "#/organiser/people/volunteers/4")
+    page.goto(SITE + "#/organiser/people/volunteers/9")
+    page.reload()
+    page.wait_for_selector("button.crow")
+    check("another event's address shows only their own list", page.locator("button.crow").count() == 2 and "Sports" not in page.inner_text("#app"))
+    for address in ["#/organiser/pay", "#/organiser/more/access", "#/manage/person/CEL-00001"]:
+        page.goto(SITE + address)
+        page.reload()
+        page.wait_for_selector("button.crow")
+    check("the admin's addresses lead to the volunteers", see("Look at each person"))
+    sql("update app.staff set contests = '{5}' where email = 'lead@x.com'")
+    page.goto(SITE + "#/organiser")
+    page.reload()
+    page.wait_for_selector("text=Facebook group >> nth=0")
+    check("with one event it opens at once", see("Paper Tower Challenge") and page.locator("text=All events").count() == 0)
 
     # Inside another app's browser: say so before Google refuses.
     for ua, words, android in [("Mozilla/5.0 (Linux; Android 14; SM-A145F; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0;]", "Open this page in your browser first", True),

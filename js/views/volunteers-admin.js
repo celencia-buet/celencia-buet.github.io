@@ -1,4 +1,5 @@
 // Organiser, "People", Volunteers: opening the form, the notice, and a page for each event with its Facebook group and its people.
+// A volunteer manager gets the same, for their own events only, without the form and the notice (volunteerManager at the end).
 // Addresses: #/organiser/people/volunteers, and .../volunteers/<event number>.
 (function (C) {
   "use strict";
@@ -31,9 +32,11 @@
     });
   }
 
-  function overview(app, d) {
+  function overview(app, d, manager) {
     return h("div", { class: "stack" },
-      h("section", { class: "sheet" },
+      manager ? h("section", { class: "sheet" }, h("h2", null, "Volunteers"),
+        h("p", null, count(d.list.length, "applied") + ", " + count(picked(d.list), "selected") + ". Open an event to add its group link and select people."), KIT())
+      : h("section", { class: "sheet" },
         h("div", { class: "sheet-head" }, h("h2", null, "Volunteers"), h("span", { class: "status " + (d.open ? "verified" : "tba") }, d.open ? "Form open" : "Form closed")),
         h("p", null, count(d.list.length, "applied") + ", " + count(picked(d.list), "selected") + ". Open an event to add its group link and select people. Everyone selected gets a kit and a T-shirt."),
         noticeBox(app, d),
@@ -49,7 +52,10 @@
       })));
   }
 
-  function eventPage(app, e) {
+  function KIT() { return h("p", { class: "hint" }, "Look at each person before you select them: everyone selected gets a kit and a T-shirt."); }
+
+  // `alone`: a manager with one event has no list to go back to.
+  function eventPage(app, e, alone) {
     var store = app.store, org = C.views.organiserState(app);
     var at = org.vol && org.vol.event === e.id ? org.vol : (org.vol = { event: e.id, batch: "", page: 0 });
     var people = h("section", { class: "sheet" });
@@ -84,7 +90,7 @@
     }
     draw();
     return h("div", { class: "stack" },
-      h("div", { class: "volhead" }, C.ui.button("All events", function () { app.tab("people", "volunteers"); }, "quiet small"), h("h1", { class: "page-title" }, e.name)),
+      h("div", { class: "volhead" }, alone ? null : C.ui.button("All events", function () { app.tab("people", "volunteers"); }, "quiet small"), h("h1", { class: "page-title" }, e.name)),
       h("section", { class: "sheet formbox" }, h("h2", null, "Facebook group"),
         h("p", { class: "hint" }, "Only the selected volunteers of this event see it, on My pass. You can add or change it any time."),
         app.form([C.ui.field("link", "Group link", { value: e.link || null, inputmode: "url", placeholder: "https://www.facebook.com/groups/...", autocomplete: "off", maxlength: 300 })],
@@ -97,5 +103,14 @@
     if (!d) return h("section", { class: "sheet" }, h("h2", null, "Volunteers"), h("p", null, "Run database/25-volunteers.sql in Supabase first."));
     var event = d.events.find(function (e) { return e.id === id; });
     return event ? eventPage(app, event) : overview(app, d);
+  };
+
+  // The whole screen of a volunteer manager.
+  C.views.volunteerManager = function (app) {
+    var d = app.store.volunteerAdmin(), id = Number(app.session.sub.split("/")[1]);
+    if (!d || !d.events.length) return h("section", { class: "sheet" }, h("h2", null, "Volunteers"), h("p", null, "No event is set for you yet. Ask the admin."));
+    var alone = d.events.length === 1, event = alone ? d.events[0] : d.events.find(function (e) { return e.id === id; });
+    return h("div", { class: "stack page organiser" }, event ? [alone ? KIT() : null, eventPage(app, event, alone)] : overview(app, d, true),
+      h("div", { class: "row" }, C.ui.button("Refresh", app.refresh, "quiet small")));
   };
 })(globalThis.Celenica = globalThis.Celenica || {});
