@@ -25,9 +25,10 @@
     return name ? { name: name, android: /Android/.test(ua) } : null;
   };
 
-  // Android can be told to open a link in Chrome. An iPhone cannot, so it gets the steps.
-  C.chromeLink = function (link) {
-    return link.replace(/^https?:/, "intent:") + "#Intent;scheme=" + link.split(":")[0] + ";package=com.android.chrome;end";
+  // Android can be told to open a link in the phone's own browser. No browser is named: not everyone has Chrome.
+  // An iPhone cannot, so it gets the steps.
+  C.browserLink = function (link) {
+    return link.replace(/^https?:/, "intent:") + "#Intent;scheme=" + link.split(":")[0] + ";action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end";
   };
 
   C.views.openInBrowser = function (app, inside) {
@@ -41,8 +42,8 @@
       try { navigator.clipboard.writeText(link).then(function () { C.ui.toast("Copied. Paste it in your browser."); }, failed); } catch (e) { failed(); }
     }, "quiet");
     return h("div", null,
-      h("div", { class: "warnbox" }, h("h3", null, "Open this page in " + (inside.android ? "Chrome" : "Safari") + " first"), why,
-        inside.android ? h("a", { class: "button", href: C.chromeLink(link) }, "Open in Chrome")
+      h("div", { class: "warnbox" }, h("h3", null, "Open this page in " + (inside.android ? "your browser" : "Safari") + " first"), why,
+        inside.android ? h("a", { class: "button", href: C.browserLink(link) }, "Open in my browser")
           : h("ol", null, h("li", null, "Tap the three dots on the edge of the screen."), h("li", null, "Choose Open in browser."))),
       inside.android ? h("p", { class: "hint" }, "Button not working? Tap the three dots at the top and choose Open in browser.") : null,
       copy);

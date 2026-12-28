@@ -1596,7 +1596,7 @@ with sync_playwright() as p:
     check("and can no longer change the event", see("You are selected") and page.locator("text=Change my answers").count() == 0)
 
     # Inside another app's browser: say so before Google refuses.
-    for ua, words, android in [("Mozilla/5.0 (Linux; Android 14; SM-A145F; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0;]", "Open this page in Chrome first", True),
+    for ua, words, android in [("Mozilla/5.0 (Linux; Android 14; SM-A145F; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0;]", "Open this page in your browser first", True),
                                ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/22B83 [FBAN/FBIOS;FBAV/490.0;]", "Open this page in Safari first", False)]:
         page.add_init_script("Object.defineProperty(navigator, 'userAgent', { configurable: true, get: function () { return %r; } })" % ua)
         page.evaluate("localStorage.removeItem('fake-email'); localStorage.setItem('celenica2-ref', 'ABC50')")
@@ -1606,7 +1606,7 @@ with sync_playwright() as p:
         check("inside Facebook the sign-in page warns: " + words, see(words) and see("Try Google sign-in here anyway"))
         if android:
             href = page.get_attribute(".warnbox a.button", "href")
-            check("the Chrome link keeps the page and the code", href.startswith("intent://") and "?ref=ABC50#/volunteer#Intent;scheme=http;package=com.android.chrome;end" in href)
+            check("the browser link names no browser, and keeps the page and the code", href.startswith("intent://") and "?ref=ABC50#/volunteer#Intent;scheme=http;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end" in href and "package" not in href)
         snap("inside-" + ("android" if android else "iphone"))
     page.add_init_script("Object.defineProperty(navigator, 'userAgent', { configurable: true, get: function () { return 'Mozilla/5.0 Chrome/131.0'; } })")
     page.evaluate("localStorage.removeItem('celenica2-ref')")
