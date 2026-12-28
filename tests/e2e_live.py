@@ -29,7 +29,7 @@ window.supabase = { createClient: function () {
 def build_database():
     subprocess.run(["dropdb", "--if-exists", DB], check=True)
     subprocess.run(["createdb", DB], check=True)
-    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql"]:
+    for f in ["database/test/fake-supabase.sql", "database/1-setup.sql", "database/2-placeholder-data.sql", "database/4-random-ids.sql", "database/5-reference-codes.sql", "database/6-submissions.sql", "database/7-universities.sql", "database/8-ambassadors.sql", "database/9-clubs.sql", "database/10-backup.sql", "database/11-event-name.sql", "database/12-notices.sql", "database/13-notice-details.sql", "database/14-receiving.sql", "database/15-truss.sql", "database/16-registration-checks.sql", "database/17-history-errors.sql", "database/18-ambassador-call.sql", "database/19-ambassador-questions.sql", "database/20-payments.sql", "database/21-cancel-payment.sql", "database/22-contest-editor.sql", "database/23-files.sql", "database/test/demo-contests.sql", "database/24-deadlines.sql", "database/25-volunteers.sql", "database/26-volunteer-kits.sql", "database/27-student-id.sql"]:
         subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / f)], check=True, capture_output=True)
     with psycopg.connect(dbname=DB, autocommit=True) as c:
         c.execute("insert into app.staff (email, role) values ('admin@x.com', 'admin')")
@@ -1168,7 +1168,7 @@ with sync_playwright() as p:
         c.execute("truncate app.volunteers, app.files, app.holds, app.applications, app.error_hits, app.errors, app.trusses, app.kits, app.ambassadors, app.members, app.entries, app.profiles, app.audit_log restart identity")
         c.execute("delete from app.contests where id = 'truss'")   # made earlier by this test
         c.execute("delete from app.notices")
-    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql")], check=True, capture_output=True)
+    subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(ROOT / "database/18-ambassador-call.sql"), "-f", str(ROOT / "database/19-ambassador-questions.sql"), "-f", str(ROOT / "database/20-payments.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/22-contest-editor.sql"), "-f", str(ROOT / "database/23-files.sql"), "-f", str(ROOT / "database/21-cancel-payment.sql"), "-f", str(ROOT / "database/24-deadlines.sql"), "-f", str(ROOT / "database/25-volunteers.sql"), "-f", str(ROOT / "database/26-volunteer-kits.sql"), "-f", str(ROOT / "database/27-student-id.sql")], check=True, capture_output=True)
     sql("update app.call_setup set opens_at = now() - interval '1 day', closes_at = now() + interval '5 days'")
     page.evaluate("localStorage.clear()")
     page.set_viewport_size({"width": 360, "height": 740})
@@ -1486,7 +1486,7 @@ with sync_playwright() as p:
     page.wait_for_selector("text=Make my ID >> nth=0")
     check("back from Google it returns to the form", page.evaluate("location.hash") == "#/volunteer")
     page.click("#app >> text=Make my ID")
-    make_profile("Tahsin Karim", "01711000771", "2304072")
+    make_profile("Tahsin Karim", "01711000771", "202304072")
     page.wait_for_selector(".wants")
     check("a new ID goes straight to the form, with the batch filled in", page.evaluate("location.hash") == "#/volunteer" and page.input_value("[name=batch]") == "23")
     check("nine events, one choice", page.locator(".wants input[type=radio]").count() == 9)

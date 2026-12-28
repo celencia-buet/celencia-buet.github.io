@@ -21,7 +21,7 @@
 
   function form(app, u, v) {
     var a = v.mine || {}, field = C.ui.field;
-    var own = C.volBatches.indexOf(u.studentId.slice(0, 2)) >= 0 ? u.studentId.slice(0, 2) : "";   // from the student ID
+    var own = C.volBatchOf(u.studentId);   // from the student ID
     return [h("p", { class: "hint" }, "Applying as ", h("b", null, u.name), ", " + u.id + ", student ID " + u.studentId),
       app.form([
         h("div", { class: "pair" }, field("batch", "Batch", { value: a.batch || own }, C.volBatches), field("section", "Section", a.section ? { value: a.section } : {}, C.volSections)),
@@ -56,7 +56,7 @@
       h("p", null, (s.newEmail ? "Make" : "Sign in with Google and make") + " your Celencia ID. Choose BUET as your university and type your BUET student ID. Then you come back here."),
       C.ui.button(s.newEmail ? "Make my ID" : "Sign in to apply", function () { s.next = "#/volunteer"; app.go(s.newEmail ? "#/pass" : "#/signin"); })];
     if (!C.isBuetCivil(u)) return [h("h2", null, "Only for BUET Civil students"),
-      h("p", null, (/BUET\)?$/.test(u.university) ? "Your student ID is " + u.studentId + ", which is not a BUET Civil Engineering ID like 2104018."
+      h("p", null, (/BUET\)?$/.test(u.university) ? "Your student ID is " + u.studentId + ", which is not a BUET Civil Engineering ID like 2104018 or 202104018."
         : "Your profile says you are from " + u.university + ".") + " You can still join the contests with your Celencia ID."),
       h("p", { class: "hint" }, "Wrong details on your profile? Tell the organisers.")];
     if (!v) return [h("p", null, "The form could not load. Reload the page.")];

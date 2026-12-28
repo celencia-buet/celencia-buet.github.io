@@ -703,3 +703,12 @@ test("volunteers: only BUET Civil, one event, and the group link once selected",
   s.openVolunteers(false);
   assert.ok(!s.applyVolunteer(civil, good).ok);
 });
+
+test("a BUET Civil ID can be written with or without the century", () => {
+  const civil = (id) => C.isBuetCivil({ university: "Bangladesh University of Engineering & Technology (BUET)", studentId: id });
+  ["2104109", "202104109", "2021-04-109", "2004001"].forEach((id) => assert.ok(civil(id), id));
+  ["2105109", "202105109", "20210104109", "2021041", ""].forEach((id) => assert.ok(!civil(id), id));
+  assert.equal(C.volBatchOf("202304072"), "23");
+  assert.equal(C.volBatchOf("2304072"), "23");
+  assert.equal(C.volBatchOf("202004072"), "");
+});

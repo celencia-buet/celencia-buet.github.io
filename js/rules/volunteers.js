@@ -6,8 +6,11 @@
   C.volBatches = ["21", "22", "23", "24", "25"];
   C.volSections = ["A", "B", "C"];
 
-  // 04 in a BUET student ID is Civil Engineering: 2104018 is batch 21, Civil.
-  C.isBuetCivil = function (u) { return !!u && /(^|\()BUET\)?$/.test(u.university || "") && /^\d\d04\d{3}$/.test(u.studentId || ""); };
+  // The digits of a BUET student ID without the century: some write 2104109, some 202104109.
+  function shortId(id) { return String(id || "").replace(/\D/g, "").replace(/^20(?=\d{7}$)/, ""); }
+  // 04 in it is Civil Engineering: 2104018 is batch 21, Civil. The database checks the same (27-student-id.sql).
+  C.isBuetCivil = function (u) { return !!u && /(^|\()BUET\)?$/.test(u.university || "") && /^\d\d04\d{3}$/.test(shortId(u.studentId)); };
+  C.volBatchOf = function (id) { var b = shortId(id).slice(0, 2); return C.volBatches.indexOf(b) >= 0 ? b : ""; };
 
   C.volAnswers = function (d) {
     return { batch: d.batch || "", section: d.section || "", facebook: String(d.facebook || "").trim(), event: Number(d.event) || 0 };
