@@ -1495,7 +1495,9 @@ with sync_playwright() as p:
     page.select_option("[name=section]", "B")
     page.fill("[name=facebook]", "https://www.facebook.com/tahsin.karim.123")
     page.click(".opts label:has-text('Sports')")
+    check("no warning for other events", not page.locator(".opts .volwarn").is_visible() and see("No time for any contest"))
     page.click(".opts label:has-text('House of Trusses')")
+    check("trusses warn that it takes the whole day", page.locator(".opts .volwarn").is_visible() and see("free the entire day"))
     snap("vol-form")
     page.set_viewport_size({"width": 1200, "height": 850})
     snap("vol-form-wide")
@@ -1507,6 +1509,7 @@ with sync_playwright() as p:
     page.click("text=Save changes")
     check("and can be changed", see("Change my answers") and sql("select section, event from app.volunteers") == ("C", 4))
     page.click("text=Open my pass")
+    check("the warning stays on the pass", see("free the entire day"))
     check("the pass says applied, with no group link", see("if you are selected") and page.locator(".volcard a").count() == 0)
 
     switch("vol2@x.com")

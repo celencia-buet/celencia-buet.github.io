@@ -6,6 +6,10 @@
 
   function eventName(v) { return (v.events.find(function (e) { return e.id === v.mine.event; }) || { name: "" }).name; }
 
+  // From config.js, by the event's name: { short, text } or null.
+  function warning(app, name) { return ((app.config.site || {}).volunteerWarnings || {})[name] || null; }
+  function warnBox(w, hidden) { return w ? h("p", { class: "volwarn", role: "status", hidden: !!hidden }, h("b", null, "Please note: "), w.text) : null; }
+
   // The card on My pass. Nothing for someone who has not applied.
   C.views.volunteerCard = function (app) {
     var v = app.session.me ? app.store.volunteer(app.session.me) : null, m = v && v.mine;
@@ -16,11 +20,12 @@
       h("div", { class: "ev" },
         h("div", null, h("b", null, eventName(v)), h("small", null, !m.selected ? "Your group link will show here if you are selected."
           : ready ? "Join your group. Everything else is shared there." : "You are selected. Your group link will show here soon.")),
-        ready ? h("a", { class: "button", href: m.link, target: "_blank", rel: "noopener" }, "Join the Facebook group") : null));
+        ready ? h("a", { class: "button", href: m.link, target: "_blank", rel: "noopener" }, "Join the Facebook group") : null),
+      warnBox(warning(app, eventName(v))));
   };
 
   function form(app, u, v) {
-    var a = v.mine || {}, field = C.ui.field;
+    var a = v.mine || {}, field = C.ui.field, notes = [];   // notes: shows or hides each warning
     var own = C.volBatchOf(u.studentId);   // from the student ID
     return [h("p", { class: "hint" }, "Applying as ", h("b", null, u.name), ", " + u.id + ", student ID " + u.studentId),
       app.form([
@@ -31,10 +36,12 @@
             h("li", null, "If you worked in a Celencia event last year, we highly recommend joining the same event this year."),
             h("li", null, "If you plan to take part in an event yourself, please avoid choosing it here.")),
           h("p", { class: "hint" }, "Choose one."),
-          h("div", { class: "opts" }, v.events.map(function (e) {
+          h("div", { class: "opts", onchange: function () { notes.forEach(function (f) { f(); }); } }, v.events.map(function (e) {
             var box = h("input", { type: "radio", name: "event", value: e.id });
             box.checked = a.event === e.id;
-            return h("label", null, box, h("span", null, e.name));
+            var w = warning(app, e.name), note = warnBox(w, !box.checked);
+            if (note) notes.push(function () { note.hidden = !box.checked; });
+            return [h("label", null, box, h("span", null, e.name, w ? h("small", null, w.short) : null)), note];
           })),
           h("p", { class: "error", "data-for": "event" }))
       ], v.mine ? "Save changes" : "Apply", function (d) {
@@ -49,6 +56,7 @@
       h("p", { class: "fine" }, m.selected ? "Your Facebook group is on My pass." : "If you are selected, your Facebook group link will show on My pass."),
       h("dl", { class: "facts" }, [["Event", eventName(v)], ["Batch", m.batch], ["Section", m.section], ["Facebook", m.facebook.replace(/^https:\/\/(www\.)?/, "")]]
         .map(function (f) { return [h("dt", null, f[0]), h("dd", null, f[1])]; })),
+      warnBox(warning(app, eventName(v))),
       h("div", { class: "row" }, C.ui.button("Open my pass", function () { app.go("#/pass"); }),
         open && !m.selected ? C.ui.button("Change my answers", function () { s.editingVol = true; app.render(); }, "quiet") : null)];
     if (!open) return [h("h2", null, "Applications are closed"), h("p", null, "Thank you to everyone who applied.")];

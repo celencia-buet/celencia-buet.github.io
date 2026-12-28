@@ -24,6 +24,14 @@ var CONFIG = {
     help: [
       { text: "Message Rafid on Facebook", url: "https://m.me/rafid.khan.3914207" }
     ],
+    // Volunteer form: a warning for one event, by its exact name. "short" is always under the name, "text" opens when it is chosen
+    // and stays on the application and on My pass.
+    volunteerWarnings: {
+      "House of Trusses": {
+        short: "Whole day. No time for any contest.",
+        text: "This event runs the whole day and you must be there all the time. You will not be able to take part in any contest. Volunteer here only if you are free the entire day."
+      }
+    },
     facebookUrl: "",                     // footer: the link to your Facebook page, like https://www.facebook.com/yourpage
     // Sponsors and partners: a name, or { name: "...", logo: "https://.../logo.png", url: "https://..." }. Empty list hides the section.
     sponsors: [],
