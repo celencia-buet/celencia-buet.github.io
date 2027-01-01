@@ -21,8 +21,18 @@
         h("div", null, h("b", null, eventName(v)), h("small", null, !m.selected ? "Your group link will show here if you are selected."
           : ready ? "Join your group. Everything else is shared there." : "You are selected. Your group link will show here soon.")),
         ready ? h("a", { class: "button", href: m.link, target: "_blank", rel: "noopener" }, /^https:\/\/[^/]*(facebook|fb)\./i.test(m.link) ? "Join the Facebook group" : "Join the Messenger group") : null),
-      warnBox(warning(app, eventName(v))));
+      warnBox(warning(app, eventName(v))), m.selected ? details(app, m) : null);
   };
+
+  // On the card of a selected volunteer: asks for what the organisers do not have yet. Nothing once it is all there.
+  function details(app, m) {
+    var field = C.ui.field, parts = [];
+    if (!m.section && C.isBuetCivil(app.store.user(app.session.me))) parts.push(field("section", "Section", {}, C.volSections));
+    if (!m.facebook) parts.push(field("facebook", "Facebook profile link", { inputmode: "url", placeholder: "facebook.com/your.name", maxlength: 300, autocomplete: "off" }));
+    if (!parts.length) return null;
+    return h("div", { class: "volinfo" }, h("b", null, "Help us reach you"), h("p", { class: "hint" }, "You are already in the team. This helps your team leaders find you."),
+      app.form(parts, "Save", function (d) { return app.store.volunteerDetails(app.session.me, d); }, "Saved, thank you"));
+  }
 
   function form(app, u, v) {
     var a = v.mine || {}, field = C.ui.field, notes = [];   // notes: shows or hides each warning

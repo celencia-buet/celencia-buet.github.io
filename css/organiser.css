@@ -229,3 +229,7 @@ button.no { background: var(--bad); border-color: var(--bad); }
 @media (max-width: 560px) { .volact button, .volremove button { flex: 1 1 100%; width: 100%; } }
 .grouplink { overflow-wrap: anywhere; }
 .volrow.look .row .status { flex: none; align-self: center; min-height: 0; }
+.volform { margin: 14px 0; }
+.vollink { display: flex; gap: 10px; max-width: 640px; }
+.vollink input { flex: 1; min-width: 0; margin: 0; }
+.vollink button { flex: none; margin: 0; min-height: 44px; }

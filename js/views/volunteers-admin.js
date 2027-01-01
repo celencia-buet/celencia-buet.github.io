@@ -9,15 +9,29 @@
   function count(n, word) { return n + " " + word; }
   function picked(list) { return list.filter(function (v) { return v.selected; }).length; }
 
-  function noticeBox(app, d) {
-    var up = app.store.notices().some(function (n) { return n.body.indexOf(LINK) >= 0; });
-    if (up) return h("p", { class: "hint" }, d.open ? "The notice is on the front page." : "The form is closed, but its notice is still up. Remove it under Settings, Notices.");
-    if (!d.open) return h("p", { class: "hint" }, "Open the form first. Then you can put up the notice with one tap.");
-    return h("div", null, h("p", { class: "hint" }, "The form is open, but there is no notice yet, so only people with the link find it."),
-      C.ui.button("Put up the notice", function () {
+  // The form can be open with a notice on the front page, or for people with the link only.
+  function noticesUp(app) { return app.store.notices().filter(function (n) { return n.body.indexOf(LINK) >= 0; }); }
+
+  function takeDown(app, up) {
+    return C.ui.confirmButton("Take down the notice", function () { app.run(app.store.removeNotice(up[0].id), "Notice removed"); });
+  }
+
+  function copyLink(box) {
+    var byHand = function () { box.focus(); box.select(); C.ui.toast("Press and hold the link to copy it"); };
+    try { navigator.clipboard.writeText(box.value).then(function () { C.ui.toast("Link copied"); }, byHand); } catch (e) { byHand(); }
+  }
+
+  function formBox(app, d, up) {
+    if (!d.open) return up.length ? [h("p", null, "The form is closed, but its notice is still on the site. To open the form for people with the link only, take the notice down first."), takeDown(app, up)]
+      : h("p", { class: "hint" }, "Open it any time. Nobody is told: it works only for people you send the link to, until you put up the notice.");
+    var box = h("input", { id: "vol-link", readonly: true, value: C.siteLink(LINK), "aria-label": "Link to the form", onfocus: function () { box.select(); } });
+    return [h("p", null, up.length ? "The notice is on the front page, so everyone can find the form." : "Link only: nothing on the site leads to the form. Send this link to the people you want."),
+      h("div", { class: "vollink" }, box, C.ui.button("Copy link", function () { copyLink(box); })),
+      h("p", { class: "hint" }, "Anyone who has the link can pass it on or use it again. They still need to be BUET Civil, batch 21 to 25, and you still select each person."),
+      up.length ? takeDown(app, up) : C.ui.button("Put up the notice for everyone", function () {
         app.run(app.store.addNotice("Volunteers wanted for CELENCIA 2.0",
           "Help run one of our events. Only for BUET Civil students, batch 21 to 25.\n\n[Apply as a volunteer](" + C.siteLink(LINK) + ")", true), "Notice published");
-      }));
+      }, "quiet small")];
   }
 
   function download(app) {
@@ -33,15 +47,16 @@
   }
 
   function overview(app, d, manager) {
+    var up = manager ? [] : noticesUp(app);
     return h("div", { class: "stack" },
       manager ? h("section", { class: "sheet" }, h("h2", null, "Volunteers"),
         h("p", null, count(d.list.length, "applied") + ", " + count(picked(d.list), "selected") + ". Open an event to see its people and group link."))
       : h("section", { class: "sheet" },
-        h("div", { class: "sheet-head" }, h("h2", null, "Volunteers"), h("span", { class: "status " + (d.open ? "verified" : "tba") }, d.open ? "Form open" : "Form closed")),
+        h("div", { class: "sheet-head" }, h("h2", null, "Volunteers"), h("span", { class: "status " + (d.open ? "verified" : "tba") }, !d.open ? "Form closed" : up.length ? "Open to everyone" : "Open, link only")),
         h("p", null, count(d.list.length, "applied") + ", " + count(picked(d.list), "selected") + ". Open an event to add its group link and select people. Everyone selected gets a kit and a T-shirt."),
-        noticeBox(app, d),
+        h("div", { class: "volform" }, formBox(app, d, up)),
         h("div", { class: "row over" },
-          C.ui.button(d.open ? "Close the form" : "Open the form", function () { app.run(app.store.openVolunteers(!d.open), d.open ? "Form closed" : "Form opened"); }, d.open ? "quiet small" : ""),
+          C.ui.button(d.open ? "Close the form" : up.length ? "Open the form" : "Open for people with the link", function () { app.run(app.store.openVolunteers(!d.open), d.open ? "Form closed" : "Form opened"); }, d.open ? "quiet small" : ""),
           C.ui.button("See the page", function () { app.go(LINK); }, "quiet small"),
           d.list.length ? C.ui.button("Download list", function () { download(app); }, "quiet small") : null)),
       h("div", { class: "clist" }, d.events.map(function (e) {

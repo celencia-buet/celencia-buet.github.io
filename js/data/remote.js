@@ -453,6 +453,10 @@
       var problems = C.volProblems(d);
       return Object.keys(problems).length ? C.result.fields(problems) : change("apply_volunteer", { answers: C.volAnswers(d) });
     };
+    store.volunteerDetails = function (me, d) {   // 32-volunteer-details.sql
+      var problems = C.volDetailProblems(d);
+      return Object.keys(problems).length ? C.result.fields(problems) : change("my_volunteer_details", { answers: { section: d.section || "", facebook: d.facebook || "" } });
+    };
     store.volunteerAdmin = function () { return state.volAdmin || null; };
     store.openVolunteers = function (open) { return changeVolunteers("admin_open_volunteers", { is_open: open }); };
     store.selectVolunteers = function (event, ids, pick) { return changeVolunteers("admin_select_volunteers", { event: event, people: ids, pick: pick }); };

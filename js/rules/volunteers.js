@@ -22,6 +22,14 @@
     return e;
   };
 
+  C.volDetailProblems = function (d) {
+    var a = C.volAnswers(d), e = {}, all = C.volProblems(d);
+    if (a.section && all.section) e.section = all.section;
+    if (a.facebook && all.facebook) e.facebook = all.facebook;
+    if (!a.section && !a.facebook) e.form = "Nothing to save yet.";
+    return e;
+  };
+
   // The group of an event: a Messenger invite link, or a Facebook group. The clean address, or null.
   // The database checks the same (30-messenger-groups.sql).
   C.groupLink = function (typed) {
@@ -58,6 +66,16 @@
       if (v && v.selected) return C.result.message("You are already selected. To change something, contact the organisers.");
       if (!v) vol().list.push(v = { userId: userId, selected: false });
       Object.assign(v, a, { facebook: C.socialLink(a.facebook, "facebook") });
+      return done();
+    };
+
+    // A selected volunteer gives their own section and Facebook link. Left empty, a value stays as it was.
+    api.volunteerDetails = function (userId, d) {
+      var v = person(userId), a = C.volAnswers(d), errors = C.volDetailProblems(d);
+      if (!v || !v.selected) return C.result.message("You are not a selected volunteer. Reload the page.");
+      if (Object.keys(errors).length) return C.result.fields(errors);
+      if (a.section && C.isBuetCivil(api.user(userId))) v.section = a.section;
+      if (a.facebook) v.facebook = C.socialLink(a.facebook, "facebook");
       return done();
     };
 

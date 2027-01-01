@@ -724,9 +724,16 @@ test("the admin adds anyone as a volunteer, moves them and removes them, with th
   assert.ok(s.setVolunteer(ruet, 9).ok);
   assert.equal(s.volunteerEvent(ruet), "Sports");
   assert.ok(s.volunteerIds().includes(ruet));
+  assert.ok(s.volunteerDetails(ruet, {}).errors.form && s.volunteerDetails(ruet, { facebook: "evil.com/x" }).errors.facebook);
+  assert.ok(s.volunteerDetails(ruet, { facebook: "facebook.com/x", section: "A" }).ok);
+  assert.deepEqual([s.volunteerAdmin().list[0].facebook, s.volunteerAdmin().list[0].section, s.volunteerEvent(ruet)], ["https://facebook.com/x", "", "Sports"]);
   assert.ok(s.setVolunteer(ruet, 0).ok);
   assert.equal(s.volunteerEvent(ruet), "");
-  assert.equal(s.volunteerAdmin().list.length, 0);
+  assert.equal(s.volunteerAdmin().list.length, 1, "they gave their details, so they stay on the list, not selected");
+  const other = s.state.users.find((u) => /SUST/.test(u.university)).id;
+  assert.ok(s.setVolunteer(other, 4).ok && s.setVolunteer(other, 0).ok);
+  assert.equal(s.volunteerAdmin().list.length, 1, "without details nothing is left");
+  assert.ok(!s.volunteerDetails(other, { facebook: "facebook.com/x" }).ok);
 });
 
 test("the student ID locks for selected volunteers and confirmed payments, and the two BUET forms are one ID", () => {

@@ -42,6 +42,7 @@
         h("span", { class: "status " + (on ? "verified" : "tba") }, on ? "Volunteer" : "Not a volunteer")),
       on ? h("p", { class: "volteam" }, name(v.event)) : h("p", null, v ? "On the applicants list for " + name(v.event) + ", not selected." : "Did not apply. You can still add this person."),
       facts || v && v.facebook ? h("p", { class: "hint" }, facts, v.facebook ? [facts ? ", " : "", h("a", { href: v.facebook, target: "_blank", rel: "noopener" }, "Facebook profile")] : null) : null,
+      on && !v.facebook ? h("p", { class: "hint" }, "Their card on My pass asks for the Facebook link" + (!v.section && C.isBuetCivil(u) ? " and section" : "") + ". It is optional.") : null,
       h("label", { for: "vol-team" }, on ? "Move to another team" : "Team"),
       h("div", { class: "volact" }, team, save),
       h("p", { class: "hint" }, on ? "My pass shows the new team's Messenger group after a move. Take them out of the old group in Messenger yourself."
