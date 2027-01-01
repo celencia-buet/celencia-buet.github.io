@@ -160,7 +160,7 @@
       },
       volunteers: function (r) {
         var v = r.new || r.old, picked = r.old && r.new && r.old.selected !== r.new.selected;
-        put({ what: !r.old ? "Applied as a volunteer" : !r.new ? "Volunteer application removed" : picked ? (r.new.selected ? "Selected as a volunteer" : "No longer selected as a volunteer") : "Volunteer application changed",
+        put({ what: !r.old ? (v.selected ? "Added as a volunteer" : "Applied as a volunteer") : !r.new ? (v.selected ? "No longer a volunteer" : "Volunteer application removed") : picked ? (r.new.selected ? "Selected as a volunteer" : "No longer selected as a volunteer") : v.selected && r.old.event !== r.new.event ? "Moved to another volunteer team" : "Volunteer application changed",
           tone: picked ? (r.new.selected ? "yes" : "no") : undefined, about: name(v.profile), person: v.profile, diff: r.old && r.new ? diff(r.old, r.new, ["batch", "section", "facebook"]) : [] });
       },
       vol_events: function (r) {

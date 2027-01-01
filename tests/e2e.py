@@ -16,6 +16,7 @@ def check(label, ok):
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 1200, "height": 850})
+    page.clock.install(time="2026-12-30T10:00:00+06:00")   # before the ambassador call opens, which changes what its section shows first
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -732,6 +733,7 @@ with sync_playwright() as p:
     check("but not about the leader's rejected payment", page.locator(".todo").count() == 0 and page.locator(".dot").count() == 0 and page.locator(".choose").count() == 0)
     # The call for ambassadors, from the first day to the results.
     page.set_viewport_size({"width": 390, "height": 800})
+    page.clock.set_fixed_time("2026-12-30T10:00:00+06:00")
     page.click("text=Sign out")
     page.click("#tabs >> text=Contests")
     check("before the first day the card says when it opens", "Opens 1 Jan" in page.inner_text(".call"))

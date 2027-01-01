@@ -55,6 +55,7 @@
     if (m && !(open && s.editingVol && !m.selected)) return [h("h2", null, m.selected ? "You are selected" : "Your application is in"),
       h("p", { class: "fine" }, m.selected ? "Your group is on My pass." : "If you are selected, your Messenger group link will show on My pass."),
       h("dl", { class: "facts" }, [["Event", eventName(v)], ["Batch", m.batch], ["Section", m.section], ["Facebook", m.facebook.replace(/^https:\/\/(www\.)?/, "")]]
+        .filter(function (f) { return f[1]; })   // someone added by the admin has only the event
         .map(function (f) { return [h("dt", null, f[0]), h("dd", null, f[1])]; })),
       warnBox(warning(app, eventName(v))),
       h("div", { class: "row" }, C.ui.button("Open my pass", function () { app.go("#/pass"); }),

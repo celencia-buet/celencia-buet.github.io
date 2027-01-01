@@ -714,6 +714,21 @@ test("a BUET Civil ID can be written with or without the century", () => {
   assert.equal(C.volBatchOf("202004072"), "");
 });
 
+test("the admin adds anyone as a volunteer, moves them and removes them, with the form closed", () => {
+  const s = C.sampleState ? C.createStore(CONFIG, C.sampleState(CONFIG)) : null;
+  const ruet = s.state.users.find((u) => /RUET/.test(u.university)).id;
+  s.openVolunteers(false);
+  assert.ok(s.setVolunteer(ruet, 99).errors.event && !s.setVolunteer("CEL-9999", 4).ok);
+  assert.ok(s.setVolunteer(ruet, 4).ok);
+  assert.equal(s.volunteerEvent(ruet), "House of Trusses");
+  assert.ok(s.setVolunteer(ruet, 9).ok);
+  assert.equal(s.volunteerEvent(ruet), "Sports");
+  assert.ok(s.volunteerIds().includes(ruet));
+  assert.ok(s.setVolunteer(ruet, 0).ok);
+  assert.equal(s.volunteerEvent(ruet), "");
+  assert.equal(s.volunteerAdmin().list.length, 0);
+});
+
 test("the student ID locks for selected volunteers and confirmed payments, and the two BUET forms are one ID", () => {
   const s = C.createStore(copy()), BUET = s.findUniversity("BUET") || "BUET";
   const a = s.createProfile(person(1, { university: BUET, studentId: "2104018" })).user.id, b = s.createProfile(person(2, { university: BUET, studentId: "2105018" })).user.id;

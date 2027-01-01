@@ -214,3 +214,18 @@ button.no { background: var(--bad); border-color: var(--bad); }
 .volfilter select { width: auto; }
 @media (max-width: 760px) { .volrow { flex-direction: column; align-items: stretch; gap: 6px; } .volrow .row > * { flex: 1; text-align: center; } }
 .stack > .volhead > button { margin-bottom: 14px; }
+
+/* Volunteer: the mark in search, and the card on a person's page */
+.voltag { display: inline-block; font-size: 13px; font-weight: 700; line-height: 1.4; color: #07503d; background: #cfeee2; border-radius: 5px; padding: 1px 8px; }
+.personhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 14px; }
+.personhead .page-title { margin: 0; }
+.volbox .volteam { font-size: 20px; font-weight: 700; margin: 4px 0; }
+.volact { display: flex; flex-wrap: wrap; gap: 10px; max-width: 640px; }
+.volact select { flex: 1 1 240px; width: auto; min-width: 0; margin: 0; }
+.volact button { flex: none; margin: 0; min-height: 44px; }
+.volact button:disabled { opacity: .45; cursor: default; }
+.volremove { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+.volremove button { min-height: 44px; }
+@media (max-width: 560px) { .volact button, .volremove button { flex: 1 1 100%; width: 100%; } }
+.grouplink { overflow-wrap: anywhere; }
+.volrow.look .row .status { flex: none; align-self: center; min-height: 0; }

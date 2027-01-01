@@ -53,7 +53,7 @@
   // Part 1 refuses a database that has people in it. Later parts refuse to run out of order or twice.
   function guard(n) {
     if (n === 1) return "do $guard$ begin\n" +
-      "  if to_regclass('app.volunteers') is null then raise exception 'Run database files 1 to " + SCHEMA + " first.'; end if;\n" +
+      "  if to_regprocedure('public.admin_set_volunteer(text, integer)') is null then raise exception 'Run every database file first, 1 to 31.'; end if;\n" +
       "  if exists (select 1 from app.profiles) then\n" +
       "    raise exception 'This database already has people in it. Restore only into a new, empty project.';\n" +
       "  end if;\nend $guard$;\n";

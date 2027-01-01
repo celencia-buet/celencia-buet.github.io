@@ -1,5 +1,5 @@
 // Volunteers: who can apply, applying, and selecting people. The live site does the changes in the database
-// (database/25-volunteers.sql); this is the demo's copy. The C.vol... helpers at the top are used by both.
+// (database/25-volunteers.sql, 31-manage-volunteers.sql); this is the demo's copy. The C.vol... helpers at the top are used by both.
 (function (C) {
   "use strict";
   // The database checks the same words.
@@ -80,6 +80,22 @@
       var found = vol().list.filter(function (v) { return v.event === event && ids.indexOf(v.userId) >= 0; });
       if (!found.length) return C.result.message("They have changed their event. Press Refresh.");
       found.forEach(function (v) { v.selected = !!pick; });
+      if (!pick) vol().list = vol().list.filter(function (v) { return v.facebook || found.indexOf(v) < 0; });   // never applied: nothing to keep
+      return done();
+    };
+    // The admin puts someone in a team, moves them, or takes them out (event 0). Works when the form is closed, and without an application.
+    api.setVolunteer = function (userId, event) {
+      var v = person(userId), u = api.user(userId);
+      if (!u) return C.result.message("This profile no longer exists.");
+      if (event && !find(event)) return C.result.fields({ event: "Choose a team." });
+      if (!event) {
+        if (v && v.facebook) v.selected = false;      // they applied: keep the application
+        else vol().list = vol().list.filter(function (x) { return x !== v; });
+        return done();
+      }
+      if (!v) vol().list.push(v = { userId: userId, batch: C.isBuetCivil(u) ? C.volBatchOf(u.studentId) : "", section: "", facebook: "" });
+      v.event = event;
+      v.selected = true;
       return done();
     };
     api.setGroup = function (event, link) {

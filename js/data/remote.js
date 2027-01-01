@@ -149,9 +149,12 @@
         var fresh = call("public_info").catch(function () { return null; });   // seats left, closing time
         var mine = config.call ? call("my_call").catch(function () { return null; }) : Promise.resolve(null);
         var page = call("my_page");
-        // Only BUET people can be volunteers, so only they are asked about. Missing before 25-volunteers.sql.
+        // Only BUET people can apply, so only they are always asked about. The admin can add anyone, and a volunteer has a kit,
+        // so others are asked about only when they have one. Missing before 25-volunteers.sql.
         var vol = page.then(function (d) {
-          return d.profile && /\(BUET\)$/.test(d.profile.university) ? call("my_volunteer").catch(function () { return null; }) : null;
+          if (!d.profile) return null;
+          return (/\(BUET\)$/.test(d.profile.university) ? Promise.resolve(true) : kit.then(function (k) { return !!k && k.paid === "yes"; }))
+            .then(function (ask) { return ask ? call("my_volunteer").catch(function () { return null; }) : null; });
         });
         return Promise.all([page, kit, fresh, mine, vol]).then(function (r) {
           state.myVol = r[4];
@@ -453,6 +456,7 @@
     store.volunteerAdmin = function () { return state.volAdmin || null; };
     store.openVolunteers = function (open) { return changeVolunteers("admin_open_volunteers", { is_open: open }); };
     store.selectVolunteers = function (event, ids, pick) { return changeVolunteers("admin_select_volunteers", { event: event, people: ids, pick: pick }); };
+    store.setVolunteer = function (id, event) { return changeVolunteers("admin_set_volunteer", { person: id, event: event || null }); };   // 31-manage-volunteers.sql
     store.setGroup = function (event, link) { return changeVolunteers("admin_set_group", { event: event, link: link || "" }); };
 
     store.ambassadorFor = function () { return state.myAmbassador || null; };

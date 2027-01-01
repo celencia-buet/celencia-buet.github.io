@@ -5,7 +5,7 @@
 
   function profile(app, u) {
     var h = C.ui.h, field = C.ui.field;
-    return h("section", { class: "sheet" }, h("h2", null, u.name), h("p", { class: "hint" }, u.id),
+    return h("section", { class: "sheet" }, h("h3", null, "Profile"),
       app.form([
         field("name", "Full name", { value: u.name }),
         field("email", "Email", { type: "email", value: u.email }),
@@ -18,6 +18,35 @@
           return C.result.fields({ university: "Pick a university from the list." });
         return app.store.adminUpdateProfile(u.id, d);
       }, "Profile saved"));
+  }
+
+  function volunteer(app, u) {
+    var h = C.ui.h, d = app.store.volunteerAdmin();
+    if (!d) return "";   // the live database file has not been run
+    var v = d.list.find(function (x) { return x.id === u.id; }), on = !!v && v.selected;
+    var name = function (id) { return d.events.find(function (e) { return e.id === id; }).name; };
+    var team = h("select", { id: "vol-team", name: "vol_team", onchange: function () { ready(); } },
+      v ? null : h("option", { value: "" }, "Choose a team"),
+      d.events.map(function (e) { return h("option", { value: e.id }, e.name); }));
+    if (v) team.value = String(v.event);
+    var save = C.ui.button(on ? "Change team" : "Add as volunteer", function () {
+      var id = Number(team.value);
+      app.run(app.store.setVolunteer(u.id, id), on ? "Moved to " + name(id) : u.name + " is now a volunteer");
+    });
+    function ready() { save.disabled = on ? Number(team.value) === v.event : !team.value; }
+    ready();
+    var remove = on ? C.ui.confirmButton("Remove volunteer", function () { app.run(app.store.setVolunteer(u.id, 0), u.name + " is no longer a volunteer"); }) : null;
+    var facts = v && [v.batch ? "Batch " + v.batch : "", v.section ? "section " + v.section : ""].filter(Boolean).join(", ");
+    return h("section", { class: "sheet volbox", "data-card": "volunteer" },
+      h("div", { class: "sheet-head" }, h("h3", null, "Volunteer"),
+        h("span", { class: "status " + (on ? "verified" : "tba") }, on ? "Volunteer" : "Not a volunteer")),
+      on ? h("p", { class: "volteam" }, name(v.event)) : h("p", null, v ? "On the applicants list for " + name(v.event) + ", not selected." : "Did not apply. You can still add this person."),
+      facts || v && v.facebook ? h("p", { class: "hint" }, facts, v.facebook ? [facts ? ", " : "", h("a", { href: v.facebook, target: "_blank", rel: "noopener" }, "Facebook profile")] : null) : null,
+      h("label", { for: "vol-team" }, on ? "Move to another team" : "Team"),
+      h("div", { class: "volact" }, team, save),
+      h("p", { class: "hint" }, on ? "My pass shows the new team's Messenger group after a move. Take them out of the old group in Messenger yourself."
+        : "Adding gives a kit and a T-shirt, and shows the team's Messenger group on My pass."),
+      on ? h("div", { class: "volremove" }, remove, h("p", { class: "hint" }, "Removes the volunteer kit, T-shirt and group link. The CEL ID and contests stay.")) : null);
   }
 
   function entries(app, u) {
@@ -53,6 +82,8 @@
       return page;
     }
     var part = function (name, build) { page.append(C.ui.safe(name, function () { return build(app, u); })); };
+    page.append(h("div", { class: "personhead" }, h("h1", { class: "page-title" }, u.name), h("span", { class: "idchip" }, u.id)));
+    part("volunteer", volunteer);
     part("profile", profile);
     part("entries", entries);
     if (app.live) {

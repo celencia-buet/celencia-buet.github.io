@@ -9,8 +9,7 @@
   var SEES = "A station volunteer sees only name, university, CEL ID, T-shirt size and whether the person may collect. " +
     "The help desk sees the same, and can still give kits after the stations close. " +
     "A payment checker sees only the payment details of the contests you tick, and can only confirm or reject. " +
-    "A volunteer manager sees who applied to volunteer for the events you tick (with phone, student ID and Facebook), selects people and sets the group link. " +
-    "Everyone they select gets a kit and a T-shirt. " +
+    "A volunteer manager sees who applied to volunteer for the events you tick (with phone, student ID and Facebook), who is selected, and the group link. They cannot change anything. " +
     "A truss desk sees team names and members, and accepts trusses with their weight. A test station calls teams and enters results. " +
     "One account has one role.";
   var MOST = 5;
@@ -34,7 +33,7 @@
         h("div", { class: "ticks" }, list.map(function (x, i) { return h("label", null, ticks[i], x.name); })), h("p", { class: "error", "data-for": mark }));
       return { el: el, mark: mark, ticked: function () { return ticks.filter(function (t) { return t.checked; }).map(function (t) { return t.value; }); } };
     }
-    var WHICH = { payments: boxes("Which contests do they check?", app.config.segments, "data-contest"), vol_manager: boxes("Which events do they manage?", events(app), "data-event") };
+    var WHICH = { payments: boxes("Which contests do they check?", app.config.segments, "data-contest"), vol_manager: boxes("Which events do they see?", events(app), "data-event") };
     role.addEventListener("change", function () {
       Object.keys(WHICH).forEach(function (r) { WHICH[r].el.hidden = role.querySelector("select").value !== r; });
     });

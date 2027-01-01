@@ -5,12 +5,13 @@
 
   // Search results use it too.
   C.views.personRow = function (app, u) {
-    var h = C.ui.h;
+    var h = C.ui.h, team = app.store.volunteerEvent(u.id);
     // The whole row is the button: name and ID chip, the university, the phone, and an arrow on the right.
     return h("button", { type: "button", class: "person-row", "data-person": u.id, "aria-label": "Manage " + u.name + ", " + u.id,
       onclick: function () { app.go("#/manage/person/" + u.id); } },
       h("span", { class: "pr-text" },
-        h("span", { class: "pr-who" }, h("b", null, u.name), h("span", { class: "idchip" }, u.id)),
+        h("span", { class: "pr-who" }, h("b", null, u.name), h("span", { class: "idchip" }, u.id),
+          team ? h("span", { class: "voltag" }, "Volunteer, " + team) : null),
         h("span", { class: "pr-uni" }, u.university),
         h("span", { class: "pr-phone" }, C.text.localPhone(u.phone))),
       h("span", { class: "pr-go", "aria-hidden": "true" }, "\u203A"));
