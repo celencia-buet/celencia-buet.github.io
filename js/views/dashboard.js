@@ -29,9 +29,15 @@
       h("div", { class: "foot" }, "T-shirt " + u.tshirt + (kit && kit.sizes_locked ? " (size locked)" : "") + ". Give this ID to your team leader."));
   }
 
-  // Team invites and rejected payments, each opening its contest.
-  function attention(app, list) {
+  // Team invites and rejected payments, each opening its contest. `gaps`: what a volunteer has not given yet, leading to the boxes on their card.
+  function attention(app, list, gaps) {
     var h = C.ui.h;
+    function toBoxes() {
+      var box = document.getElementById("volinfo");
+      if (!box) return;
+      box.scrollIntoView({ block: "center" });
+      box.querySelector("input, select").focus({ preventScroll: true });
+    }
     return h("section", { class: "todo" },
       h("h2", null, "Needs your attention"),
       h("div", { class: "todo-rows" }, list.map(function (x) {
@@ -39,7 +45,9 @@
         return h("button", { type: "button", "data-todo": x.seg.id, onclick: function () { app.openContest(x.seg.id); } },
           h("span", null, h("strong", null, what), h("small", null, x.seg.name)),
           h("b", { "aria-hidden": "true" }, "Open ›"));
-      })));
+      }), gaps.length ? h("button", { type: "button", "data-todo": "volunteer", onclick: toBoxes },
+        h("span", null, h("strong", null, "Add your " + gaps.join(" and ")), h("small", null, "For your volunteer team")),
+        h("b", { "aria-hidden": "true" }, "Add ›")) : null));
   }
 
   // For someone with an ID who is in no contest yet, while there is still one to join.
@@ -53,8 +61,8 @@
 
   // Alerts go above the pass. The nudge to pick a contest goes below it.
   function alerts(app) {
-    var list = C.views.todo(app);
-    return list.length ? attention(app, list) : null;
+    var list = C.views.todo(app), gaps = C.views.volunteerGaps(app);
+    return list.length || gaps.length ? attention(app, list, gaps) : null;
   }
   function nudge(app) {
     if (C.views.todo(app).length || C.views.myContests(app).some(function (x) { return x.status; })) return null;

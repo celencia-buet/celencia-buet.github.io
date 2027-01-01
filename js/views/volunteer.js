@@ -21,16 +21,23 @@
         h("div", null, h("b", null, eventName(v)), h("small", null, !m.selected ? "Your group link will show here if you are selected."
           : ready ? "Join your group. Everything else is shared there." : "You are selected. Your group link will show here soon.")),
         ready ? h("a", { class: "button", href: m.link, target: "_blank", rel: "noopener" }, /^https:\/\/[^/]*(facebook|fb)\./i.test(m.link) ? "Join the Facebook group" : "Join the Messenger group") : null),
-      warnBox(warning(app, eventName(v))), m.selected ? details(app, m) : null);
+      warnBox(warning(app, eventName(v))), m.selected ? details(app) : null);
+  };
+
+  // What a selected volunteer has not given yet: ["section", "Facebook link"], or fewer.
+  C.views.volunteerGaps = function (app) {
+    var v = app.session.me ? app.store.volunteer(app.session.me) : null, m = v && v.mine;
+    if (!m || !m.selected) return [];
+    return [!m.section && C.isBuetCivil(app.store.user(app.session.me)) ? "section" : "", m.facebook ? "" : "Facebook link"].filter(Boolean);
   };
 
   // On the card of a selected volunteer: asks for what the organisers do not have yet. Nothing once it is all there.
-  function details(app, m) {
-    var field = C.ui.field, parts = [];
-    if (!m.section && C.isBuetCivil(app.store.user(app.session.me))) parts.push(field("section", "Section", {}, C.volSections));
-    if (!m.facebook) parts.push(field("facebook", "Facebook profile link", { inputmode: "url", placeholder: "facebook.com/your.name", maxlength: 300, autocomplete: "off" }));
+  function details(app) {
+    var field = C.ui.field, parts = [], gaps = C.views.volunteerGaps(app);
+    if (gaps.indexOf("section") >= 0) parts.push(field("section", "Section", {}, C.volSections));
+    if (gaps.indexOf("Facebook link") >= 0) parts.push(field("facebook", "Facebook profile link", { inputmode: "url", placeholder: "facebook.com/your.name", maxlength: 300, autocomplete: "off" }));
     if (!parts.length) return null;
-    return h("div", { class: "volinfo" }, h("b", null, "Help us reach you"), h("p", { class: "hint" }, "You are already in the team. This helps your team leaders find you."),
+    return h("div", { class: "volinfo", id: "volinfo" }, h("b", null, "Help us reach you"), h("p", { class: "hint" }, "You are already in the team. This helps your team leaders find you."),
       app.form(parts, "Save", function (d) { return app.store.volunteerDetails(app.session.me, d); }, "Saved, thank you"));
   }
 
